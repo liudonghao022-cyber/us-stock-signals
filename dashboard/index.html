@@ -1258,10 +1258,25 @@ function renderCapital(){
   const money = v => "$" + Math.round(v).toLocaleString();
   const pctv = v => (v === null || v === undefined) ? "—" :
     `<b class="${v > 0 ? 'up' : (v < 0 ? 'down' : '')}">${v > 0 ? '+' : ''}${v.toFixed(2)}%</b>`;
-  $("capsum").innerHTML = `
+  const hasReal = o.real_annual !== undefined && o.real_annual !== null;
+  const realBox = !hasReal ? "" : `
+    <div style="flex-basis:100%;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:9px 12px;margin-bottom:4px">
+      <div style="font-size:12px;color:#166534;margin-bottom:5px">
+        <b>可执行口径</b>：本金 ${money(o.real_init)}，每笔 = 上一日净值 × ${o.real_pct}%（${o.real_slots} 个仓位槽位），
+        逐日盯市，现金不足则跳过该信号
+      </div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;align-items:baseline">
+        <span>期末 <b>${money(o.real_end)}</b></span>
+        <span>总收益 <b class="${o.real_total>0?'up':'down'}">${o.real_total>0?'+':''}${o.real_total}%</b></span>
+        <span>年化 <b class="${o.real_annual>0?'up':'down'}">${o.real_annual>0?'+':''}${o.real_annual}%</b></span>
+        <span>最大回撤 <b class="down">${o.real_max_dd}%</b></span>
+        <span style="color:#4b5563">成交 <b>${o.taken}</b> / 跳过 <b>${o.skipped}</b>（<b style="color:#b45309">${o.skip_rate}%</b> 因现金不足）</span>
+      </div>
+    </div>`;
+  $("capsum").innerHTML = realBox + `
     <div><span class="k">月均在持本金（${unitTxt}）</span><b>${money(o.avg_month_capital_1 * u)}</b></div>
     <div><span class="k">月均盈亏</span><b class="${o.avg_month_pnl_1>0?'up':'down'}">${o.avg_month_pnl_1*u>=0?"+":""}${money(o.avg_month_pnl_1 * u)}</b></div>
-    <div><span class="k">月均收益率</span>${pctv(o.avg_month_ret)}<span style="color:#6b7280;font-size:12px"> 年化 ${o.annual_ret}%（复利）/ ${o.simple_annual}%（简单）/ ${o.annual_irr}%（IRR）</span></div>
+    <div><span class="k">月均收益率</span>${pctv(o.avg_month_ret)}<span style="color:#6b7280;font-size:12px"> 年化 ${o.annual_ret}%（复利）/ ${o.simple_annual}%（简单）/ ${o.annual_irr}%（IRR）</span>${hasReal?'<span style="color:#b45309;font-size:12px"> ⚠ 无资金约束、不复利，仅供横向比策略</span>':''}</div>
     <div><span class="k">峰值占用</span><b>${money(o.peak_capital_1 * u)}</b>
       <span style="color:#6b7280;font-size:12px">（${o.peak_date}）</span></div>
     <div><span class="k">平均同时在持</span><b>${o.avg_positions}</b> 只</div>

@@ -148,7 +148,9 @@ def main():
                 rec["exit_ret"] = round(ret * 100, 2)
                 rec["exit_day"] = int(days)
                 rec["exit_way"] = way
-                paths.append((code, r.date, float(rawO[j]), ret * 100, int(days)))
+                # 与写入 CSV 的值保持完全一致（round 过），否则本脚本的资金模拟
+                # 会和 capital_plan.py 读 CSV 算出来的结果差几百美元。
+                paths.append((code, r.date, round(float(rawO[j]), 3), round(ret * 100, 2), int(days)))
             else:
                 rec["exit_way"] = "持有中"
             rows.append(rec)
@@ -265,6 +267,76 @@ def main():
     avg_pnl = total / act if act else 0.0
     avg_ret = float(np.mean(valid)) if valid else 0.0
     peak = int(np.argmax(cap))
+
+    # ================= 真实资金模拟 =================
+    # 上面那套「每笔等额 $10,000」是无限资金假设：10975 条全成交、不复利。
+    # 这里改成能执行的版本：固定本金 INIT，每笔 = 上一日净值 × pct（pct=1/槽位），
+    # 逐日盯市（现金 + 持仓按 d1..d30 收盘价估值），现金不足就跳过该信号。
+    # 槽位由信号频率推导，与 scripts/capital_plan.py 同口径，两者结果应一致。
+    INIT = 100000.0
+    hold_avg = float(np.mean([p[4] for p in paths])) if paths else 20.0
+    conc = max(1.0, (len(paths) / (len(cal) / 21.0)) * hold_avg / 21.0)
+    slots = round(max(3.0, min(conc, 40.0)), 2)
+    pct = 1.0 / slots
+    pth_idx = {}
+    for r in pth.itertuples():
+        pth_idx[(r.code, str(r.date))] = np.array(
+            [getattr(r, f"d{k}", np.nan) for k in range(1, 31)], dtype=float)
+
+    pos_i = {dt: i for i, dt in enumerate(cal)}
+    by_entry = {}
+    for code, date, entry, xret, xday in paths:
+        i0 = pos_i.get(str(date))
+        if i0 is None or not np.isfinite(entry) or entry <= 0:
+            continue
+        i_in = min(i0 + 1, len(cal) - 1)
+        by_entry.setdefault(i_in, []).append((code, str(date), float(entry), float(xret), int(xday)))
+
+    cash = INIT
+    opens, last_eq = [], INIT
+    eqc = np.zeros(len(cal)); usedc = np.zeros(len(cal))
+    n_taken = n_skip = 0
+    for t in range(len(cal)):
+        keep = []
+        for o in opens:
+            if o["xi"] <= t:
+                cash += o["shares"] * o["entry"] * (1 + o["xret"] / 100.0)
+            else:
+                keep.append(o)
+        opens = keep
+        for code, date, entry, xret, xday in by_entry.get(t, []):
+            budget = last_eq * pct
+            if cash < budget:
+                n_skip += 1
+                continue
+            shares = int(budget // entry)
+            if shares <= 0:
+                n_skip += 1
+                continue
+            cost = shares * entry
+            cash -= cost
+            p = pth_idx.get((code, date))
+            opens.append({"t0": t, "xi": min(t + xday, len(cal) - 1), "shares": shares,
+                          "entry": entry, "xret": xret, "path": p, "cost": cost})
+            n_taken += 1
+        val = 0.0
+        cst = 0.0
+        for o in opens:
+            k = min(t - o["t0"], 29)
+            d = o["path"][k] if (o["path"] is not None and 0 <= k < 30) else np.nan
+            val += o["shares"] * o["entry"] * (1 + (0.0 if not np.isfinite(d) else d) / 100.0)
+            cst += o["cost"]
+        eqc[t] = cash + val
+        usedc[t] = cst
+        last_eq = eqc[t]
+    pk = np.maximum.accumulate(eqc)
+    dd = (eqc / pk - 1) * 100
+    yrs = len(cal) / 252.0
+    cagr = (eqc[-1] / INIT) ** (1 / yrs) - 1 if eqc[-1] > 0 else -1.0
+    print(f"真实资金：本金 ${INIT:,.0f}  槽位 {slots}  每笔 {pct*100:.2f}%  "
+          f"成交 {n_taken} / 跳过 {n_skip}（{n_skip/max(n_taken+n_skip,1)*100:.1f}%）  "
+          f"期末 ${eqc[-1]:,.0f}  年化 {cagr*100:.2f}%  回撤 {dd.min():.2f}%")
+
     overall = {"n": len(paths), "days": len(cal), "months": act,
                "all_months": len(months), "unit": UNIT,
                "sizing": f"每笔等额 ${UNIT:,.0f}",
@@ -275,7 +347,17 @@ def main():
                "simple_annual": round(avg_ret * 12, 2),
                "annual_irr": round(((1 + avg_ret / 100) ** 12 - 1) * 100, 2),
                "peak_capital_1": round(float(cap[peak]), 0), "peak_date": cal[peak],
-               "win_months": int(sum(1 for x in valid if x > 0)), "valid_months": act}
+               "win_months": int(sum(1 for x in valid if x > 0)), "valid_months": act,
+               # 可执行口径（资金约束 + 复利 + 逐日盯市）
+               "real_init": INIT, "real_end": round(float(eqc[-1]), 0),
+               "real_total": round((eqc[-1] / INIT - 1) * 100, 2),
+               "real_annual": round(cagr * 100, 2),
+               "real_max_dd": round(float(dd.min()), 2),
+               "real_avg_used": round(float(usedc.mean()), 0),
+               "real_peak_used": round(float(usedc.max()), 0),
+               "real_slots": slots, "real_pct": round(pct * 100, 2),
+               "taken": n_taken, "skipped": n_skip,
+               "skip_rate": round(n_skip / max(n_taken + n_skip, 1) * 100, 1)}
     with io.open(os.path.join(DD, "capital_daily.js"), "w", encoding="utf-8") as f:
         f.write("window.__CAPITAL_DAILY=")
         json.dump({"months": months, "overall": overall}, f, ensure_ascii=False, separators=(",", ":"))
