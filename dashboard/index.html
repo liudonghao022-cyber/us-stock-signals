@@ -221,7 +221,7 @@
         <th data-k="fltR">持仓收益率</th>
         <th data-k="totR">总收益率</th>
         <th data-k="tpsl">止盈 / 止损价</th>
-        <th data-k="exw">出场</th>
+        <th data-k="exw">清仓</th>
         <th data-k="s">总分</th>
         <th class="l" data-k="p">触发形态</th>
       </tr></thead>
@@ -518,8 +518,10 @@ function renderStats(h,cap){
   const sv=vals.slice().sort((a,b)=>a-b);
   const med=sv.length?(sv.length%2?sv[(sv.length-1)/2]:(sv[sv.length/2-1]+sv[sv.length/2])/2):null;
   const tpCnt=ROWS.filter(r=>r.exw==="止盈").length;
-  const slCnt=ROWS.filter(r=>r.exw==="止损"||r.exw==="结构止损").length;
-  const expCnt=ROWS.filter(r=>r.exw==="到期").length;
+  // 清仓只分赚 / 亏，不按止盈/止损/到期分类
+  const closed=ROWS.filter(r=>r.exw&&r.exw!=="持有中"&&r.ex!=null);
+  const winCnt=closed.filter(r=>r.ex>0).length;
+  const lossCnt=closed.length-winCnt;
   const capped=(vals.length>0&&tpCnt/vals.length>=0.35);
 
   const best=vals.length?Math.max(...vals):null, worst=vals.length?Math.min(...vals):null;
@@ -543,7 +545,7 @@ function renderStats(h,cap){
   const ctlOpen=open.length
     ?`<div><span class="k">未清仓浮动（按最新收盘）</span><b class="${openAvg>0?"up":"down"}">${sgn2(openAvg)}</b><span class="muted12">${open.length} 笔均值</span></div>`:"";
   const ctlExit=STOP_ON()
-    ?`<div><span class="k">止盈 4×ATR / ${SL_LABEL()}</span><b class="up">${tpCnt}</b> / <b class="down">${slCnt}</b> 笔<span class="muted12">到期 ${expCnt} 笔（${(ROWS.filter(r=>r.exw&&r.exw!=="到期").length/(n||1)*100).toFixed(1)}% 提前离场）</span></div>`:"";
+    ?`<div><span class="k">清仓赚 / 亏</span><b class="up">${winCnt}</b> / <b class="down">${lossCnt}</b> 笔<span class="muted12">止盈 4×ATR / ${SL_LABEL()} / 满 30 日</span></div>`:"";
 
   $("stats").innerHTML=`
     <div><span class="k">命中信号</span><b>${n.toLocaleString()}</b> 条<span class="muted12">（已了结 ${done.length.toLocaleString()} / 未清仓 ${open.length.toLocaleString()}）</span></div>
@@ -586,11 +588,12 @@ function render(){
     // 出场那一格：持仓第 N 个交易日 → 「N-1 日%」列（0 日% 是建仓日收盘），
     // 这一格就是出场当天的收盘价，用底色+角标标出来，右边的格子（出场之后）淡化
     const exH = (r.exd != null && r.exw !== "持有中") ? r.exd - 1 : null;
-    const exCls = exH == null ? "" : (r.exw === "止盈" ? "exc up" : (r.exw === "止损" ? "exc down" : "exc"));
+    // 只区分赚 / 亏：红=清仓赚钱，绿=清仓亏钱，不再按止盈/止损/到期分色
+    const exCls = exH == null ? "" : (r.ex > 0 ? "exc up" : (r.ex < 0 ? "exc down" : "exc"));
     const dcell = h => {
       const isEx = h === exH, after = exH != null && h > exH;
       const cls = isEx ? exCls : (after ? "after" : "");
-      const tip = isEx ? ` title="持仓第${r.exd}个交易日 ${r.exw}，出场 ${r.ex>0?"+":""}${r.ex}%（本格是出场当日收盘）"` : "";
+      const tip = isEx ? ` title="第${r.exd}个交易日清仓，${r.ex>0?"赚":"亏"} ${r.ex>0?"+":""}${r.ex}%（本格是清仓当日收盘）"` : "";
       return `<td data-h="${h}"${cls?` class="${cls}"`:""}${tip}>${fmtPct(r["r"+h])}</td>`;
     };
     return `<tr data-c="${r.c}" data-d="${r.d}">
@@ -610,7 +613,9 @@ function render(){
           + `<span class="muted12"> / </span>`
           + `<span class="down" title="止损价 ${fmtNum(r.slx,3)}（${r.slp}%）">${fmtNum(r.slx,3)}</span>`
         : "—"}</td>
-      <td>${r.exw ? `<b class="${r.exw==="止盈"?"up":(r.exw==="止损"?"down":"")}">${r.exw}</b>${r.exdt?`<br><span class="muted12">${r.exdt}</span>`:""}${r.exd?`<span class="muted12"> · 第${r.exd}日</span>`:""}` : "—"}</td>
+      <td>${r.exw ? (r.exw === "持有中" ? `<span class="muted12">持有中</span>`
+        : `<b class="${r.ex>0?"up":(r.ex<0?"down":"")}">第${r.exd}日 · ${r.ex>0?"赚":(r.ex<0?"亏":"平")}</b>`
+          + `${r.exdt?`<br><span class="muted12">${r.exdt}</span>`:""}`) : "—"}</td>
       <td>${r.s == null ? "—" : r.s}</td><td class="l pat">${r.tp}</td></tr>`;
   }).join("") || `<tr><td colspan="20" class="empty">没有符合条件的信号</td></tr>`;
   $("pinfo").textContent=`共 ${ROWS.length.toLocaleString()} 条 · 第 ${PAGE}/${pages} 页`;
@@ -1198,9 +1203,9 @@ function renderInfo(){
     ${(rec.tpx != null || rec.exw) ? `<div class="grid" style="margin-top:6px;border-top:1px dashed #e5e7eb;padding-top:6px">
       <span>止盈价 <b class="up">${rec.tpx ?? "—"}</b>${rec.tpp != null ? `（${rec.tpp > 0 ? "+" : ""}${rec.tpp}%）` : ""}</span>
       <span>止损价 <b class="down">${rec.slx ?? "—"}</b>${rec.slp != null ? `（${rec.slp}%）` : ""}</span>
-      <span>出场 <b class="${rec.exw === "止盈" ? "up" : (rec.exw === "止损" ? "down" : "")}">${rec.exw || "—"}</b></span>
-      <span>出场日 <b>${rec.exdt || "—"}</b>${rec.exd ? `<span class="muted12">（第 ${rec.exd} 日）</span>` : ""}</span>
-      <span>出场收益 <b class="${rec.ex > 0 ? "up" : (rec.ex < 0 ? "down" : "")}">${rec.ex != null ? (rec.ex > 0 ? "+" : "") + rec.ex + "%" : "—"}</b></span>
+      <span>清仓 <b class="${rec.ex > 0 ? "up" : (rec.ex < 0 ? "down" : "")}">${rec.exw === "持有中" ? "持有中" : (rec.exd ? `第 ${rec.exd} 日 · ${rec.ex > 0 ? "赚" : (rec.ex < 0 ? "亏" : "平")}` : "—")}</b></span>
+      <span>清仓日 <b>${rec.exdt || "—"}</b></span>
+      <span>清仓收益 <b class="${rec.ex > 0 ? "up" : (rec.ex < 0 ? "down" : "")}">${rec.ex != null ? (rec.ex > 0 ? "+" : "") + rec.ex + "%" : "—"}</b></span>
       <span>盈亏比 <b>${(rec.tpx != null && rec.slx != null && rec.en > rec.slx) ? "1 : " + ((rec.tpx - rec.en) / (rec.en - rec.slx)).toFixed(1) : "—"}</b></span>
       <span>策略 <b>${rec.stg === "rebound" ? "弱市反弹" : "趋势"}</b></span>
     </div>` : ""}`;
