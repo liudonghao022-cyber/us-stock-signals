@@ -8,6 +8,8 @@
 - 股数 = floor(预算 / 建仓价)，现金不足预算就跳过该信号（记录跳过数）
 - 平仓时按 股数 × 建仓价 × (1+退出收益率) 回款
 - 净值为逐日盯市：现金 + Σ 在持仓位市值（用每日收盘路径 d1..d30）
+- fee = 双边交易成本（小数），买入扣 fee/2、卖出扣 fee/2；默认 0 = 零成本回测
+  例：--fee 0.003 表示买卖各 0.15%，一轮合计 0.3%（佣金 + 滑点的粗近似）
 
 用法:
   python scripts/capital_sim.py                 # 默认 净值 2.5%
@@ -63,7 +65,11 @@ def load_strategy(d, name):
     return s.sort_values(["entry_date", "code"]).reset_index(drop=True)
 
 
-def simulate2(df, cal, init=100000.0, per=2500.0, pct=0.0):
+def simulate2(df, cal, init=100000.0, per=2500.0, pct=0.0, fee=0.0):
+    """fee = 双边成本（小数）。买入按名义金额扣 fee/2，卖出按回款扣 fee/2。
+
+    只改现金流，逐日盯市的持仓市值仍用未复权路径，避免把成本重复计进净值。
+    """
     pos = {x: i for i, x in enumerate(cal)}
     n = len(cal)
     by_day = {}
@@ -73,6 +79,8 @@ def simulate2(df, cal, init=100000.0, per=2500.0, pct=0.0):
             continue
         by_day.setdefault(i, []).append(r)
 
+    buy_fee = fee / 2.0
+    sell_fee = fee / 2.0
     cash = init
     opens = []
     last_eq = init
@@ -80,18 +88,21 @@ def simulate2(df, cal, init=100000.0, per=2500.0, pct=0.0):
     used = np.zeros(n, dtype=float)
     skipped = 0
     n_taken = 0
+    fee_paid = 0.0
 
     for t in range(n):
         keep = []
         for o in opens:
             if o["xi"] <= t:
-                cash += o["shares"] * o["entry"] * (1 + o["xret"] / 100.0)
+                proceeds = o["shares"] * o["entry"] * (1 + o["xret"] / 100.0)
+                cash += proceeds * (1 - sell_fee)
+                fee_paid += proceeds * sell_fee
             else:
                 keep.append(o)
         opens = keep
         for r in by_day.get(t, []):
             budget = max(1.0, last_eq * pct) if pct > 0 else per
-            if cash < budget:
+            if cash < budget * (1 + buy_fee):
                 skipped += 1
                 continue
             shares = int(budget // r.entry)
@@ -99,7 +110,8 @@ def simulate2(df, cal, init=100000.0, per=2500.0, pct=0.0):
                 skipped += 1
                 continue
             cost = shares * r.entry
-            cash -= cost
+            cash -= cost * (1 + buy_fee)
+            fee_paid += cost * buy_fee
             xi = min(t + int(r.exit_day), n - 1)
             path = np.array([getattr(r, f"d{k}", np.nan) for k in range(1, 31)], dtype=float)
             opens.append({"t0": t, "xi": xi, "shares": shares, "entry": r.entry,
@@ -128,6 +140,7 @@ def simulate2(df, cal, init=100000.0, per=2500.0, pct=0.0):
         "期末权益": eq[-1], "总收益率%": total * 100, "年化%": cagr * 100,
         "最大回撤%": dd.min(), "平均占用": used.mean(), "峰值占用": used.max(),
         "平均占用率%": used.mean() / init * 100,
+        "交易成本%": fee * 100, "累计成本": fee_paid,
     }, eq, used
 
 

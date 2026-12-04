@@ -7,6 +7,11 @@
     平均并发持仓 C = N × D / 21          （21 = 每月交易日）
     单笔金额 = 本金 / C                  （让资金大致铺满），取整到 100
 
+交易成本：
+    同一批信号、同一撮合顺序，按三档双边成本各跑一遍：0% / 0.3% / 0.5%。
+    三条资金曲线都进 capsim.js，看板可切换，避免把「零成本年化」当实盘预期。
+    0.5% 是压力档（小盘股滑点常见 0.1~0.5%/边），用来回答「扣完成本还赚不赚」。
+
 用法: python scripts/capital_plan.py
 输出: output/资金模拟.csv、output/资金曲线.csv、dashboard/data/capsim.js
 """
@@ -30,6 +35,8 @@ from lib.paths import mdirs  # noqa: E402
 INIT = 100000.0
 MIN_SLOTS = 3      # 最少同时持仓数（防止单票满仓）
 MAX_SLOTS = 40     # 最多同时持仓数（防止过度分散）
+FEE_LEVELS = [0.0, 0.003, 0.005]     # 双边成本：零成本 / 常规 / 压力
+STEP = 3           # 曲线降采样
 
 
 def load_d1(d):
@@ -64,8 +71,10 @@ def main():
     d = mdirs("美股", create=True)
     cal = cs.load_calendar(d)
     months = len(cal) / 21.0
+    fee_keys = [f"{f * 100:g}" for f in FEE_LEVELS]
 
-    rows, curves, meta = [], {}, {}
+    rows, meta, curves = [], {}, {}
+    by_fee = {k: {"series": {}, "table": []} for k in fee_keys}
     for name in ("V3", "K7", "K6", "D1", "DAILY"):
         df = (load_d1(d) if name == "D1" else load_daily(d) if name == "DAILY"
               else cs.load_strategy(d, name))
@@ -76,39 +85,62 @@ def main():
         slots = round(max(MIN_SLOTS, min(conc, MAX_SLOTS)), 2)  # 至少留 3 个仓位，避免单票满仓
         per0 = round(INIT / slots / 100.0) * 100.0
         pct = 1.0 / slots                      # 每笔 = 当前净值 × (1/槽位) → 复利
-        m, eq, used = cs.simulate2(df, cal, INIT, 0.0, pct)
-        m["策略"] = name
-        m["模式"] = f"净值 {pct*100:.1f}%/笔（起始 ${per0:,.0f}）"
-        m["信号数"] = n
-        m["月均信号"] = round(n_month, 1)
-        m["平均持有日"] = round(hold, 1)
-        m["平均并发"] = round(conc, 1)
-        m["仓位槽位"] = round(slots, 1)
-        m["单笔金额"] = per0
-        m["每笔占净值%"] = round(pct * 100, 2)
-        rows.append(m)
-        curves[name] = eq
-        meta[name] = {"per": per0, "pct": round(pct * 100, 2), "n_month": round(n_month, 1), "hold": round(hold, 1),
-                      "conc": round(conc, 1), "n": n}
+
+        res = {}
+        for fee, key in zip(FEE_LEVELS, fee_keys):
+            m, eq, used = cs.simulate2(df, cal, INIT, 0.0, pct, fee)
+            if key == "0":
+                curves[name] = eq
+            m["策略"] = name
+            m["模式"] = f"净值 {pct*100:.1f}%/笔（起始 ${per0:,.0f}）"
+            m["信号数"] = n
+            m["月均信号"] = round(n_month, 1)
+            m["平均持有日"] = round(hold, 1)
+            m["平均并发"] = round(conc, 1)
+            m["仓位槽位"] = round(slots, 1)
+            m["单笔金额"] = per0
+            m["每笔占净值%"] = round(pct * 100, 2)
+            m["交易成本%"] = round(fee * 100, 3)
+            res[key] = m
+            by_fee[key]["series"][name] = [round(float(v), 1) for v in eq[::STEP]]
+            by_fee[key]["table"].append(dict(m))
+
+        m0 = dict(res["0"])
+        # 主表保留「常规 0.3% 成本」的对照列，方便 CSV 直接看
+        m03 = res["0.3"]
+        m0["期末权益(含成本)"] = m03["期末权益"]
+        m0["总收益率%(含成本)"] = m03["总收益率%"]
+        m0["年化%(含成本)"] = m03["年化%"]
+        m0["最大回撤%(含成本)"] = m03["最大回撤%"]
+        m0["累计成本"] = m03["累计成本"]
+        rows.append(m0)
+        meta[name] = {"per": per0, "pct": round(pct * 100, 2), "n_month": round(n_month, 1),
+                      "hold": round(hold, 1), "conc": round(conc, 1), "n": n}
         print(f"{name}: 信号 {n} → 月均 {n_month:.1f} 次, 持有 {hold:.1f} 天, "
-              f"并发 {conc:.1f} → 槽位 {slots:.1f}, 每笔 = 净值的 {pct*100:.1f}%（起始 ${per0:,.0f}）", flush=True)
+              f"并发 {conc:.1f} → 槽位 {slots:.1f}, 每笔 = 净值的 {pct*100:.1f}%（起始 ${per0:,.0f}）"
+              f" | 年化 " + " / ".join(f"{k}%成本 {res[k]['年化%']:.2f}%" for k in fee_keys), flush=True)
 
     out = pd.DataFrame(rows)[["策略", "模式", "信号数", "月均信号", "平均持有日", "平均并发", "仓位槽位", "每笔占净值%",
                               "单笔金额", "笔数", "跳过", "期末权益", "总收益率%", "年化%",
-                              "最大回撤%", "平均占用率%"]].round(2)
+                              "最大回撤%", "平均占用率%", "期末权益(含成本)",
+                              "总收益率%(含成本)", "年化%(含成本)", "最大回撤%(含成本)", "累计成本"]].round(2)
     out.to_csv(os.path.join(d.output, "资金模拟.csv"), index=False, encoding="utf-8-sig")
     pd.DataFrame(curves, index=cal).to_csv(os.path.join(d.output, "资金曲线.csv"),
                                            encoding="utf-8-sig")
-    print("\n=== 按策略分开做资金模拟（各自 10 万本金）===")
+    print("\n=== 按策略分开做资金模拟（各自 10 万本金，零成本口径）===")
     print(out.to_string(index=False))
 
-    # 给看板
+    # 给看板：三档成本各一套曲线 + 各一套指标表
     import io, json
-    step = 3
     payload = {
         "init": INIT,
-        "dates": list(cal)[::step],
-        "series": {k: [round(float(v), 1) for v in v[::step]] for k, v in curves.items()},
+        "dates": list(cal)[::STEP],
+        "series": by_fee["0"]["series"],                    # 兼容旧字段（零成本）
+        "series_fee": by_fee["0.3"]["series"],              # 兼容旧字段（0.3%）
+        "series_by_fee": {k: v["series"] for k, v in by_fee.items()},
+        "table_by_fee": {k: v["table"] for k, v in by_fee.items()},
+        "fee_levels": fee_keys,
+        "fee_pct": 0.3,
         "table": out.to_dict(orient="records"),
         "meta": meta,
     }
