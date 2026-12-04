@@ -1,0 +1,287 @@
+# -*- coding: utf-8 -*-
+"""把「模型版每日精选」写进看板数据（+8%/-15%/30 日口径）。
+
+输入 output/每日精选_模型_信号.csv（code/date/p，已是每天前 3、walk-forward 样本外）
+输出 每日精选_最终.csv、signals_daily.js、capital_daily.js、dist_daily.js、pathstats_daily.js
+"""
+import io
+import json
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BASE)
+sys.path.insert(0, os.path.join(BASE, "scripts"))
+
+import path_stats  # noqa: E402
+from lib import engine  # noqa: E402
+from lib.paths import mdirs  # noqa: E402
+
+TP, SL, HOLD = 8.0, -15.0, 30
+XMIN, XMAX, NBIN = -20.0, 20.0, 160
+
+
+def main():
+    d = mdirs("美股", create=True)
+    DD = os.path.join(d.base, "dashboard", "data")
+    # 市场交易日历（用 SPY 的日线；缺 SPY 时退回等权基准日期）
+    cal = []
+    spy = engine.load_bars(d.bars, "SPY")
+    if spy is not None:
+        cal = sorted(str(x) for x in spy["date"].astype(str))
+    else:
+        bf = pd.read_csv(os.path.join(d.output, "benchmark_forward.csv"), dtype={"date": str})
+        cal = sorted(bf["date"].unique())
+    if cal:
+        last = pd.Timestamp(cal[-1])
+        nxt = last
+        while len(cal) < 1 or nxt <= last:
+            nxt = nxt + pd.Timedelta(days=1)
+            if nxt.weekday() < 5:
+                cal.append(str(nxt.date()))
+                break
+    print(f"交易日历 {len(cal)} 天，最新 {cal[-1] if cal else '—'}")
+    picks = pd.read_csv(os.path.join(d.output, "每日精选_模型_信号.csv"), dtype={"code": str})
+    picks["date"] = picks["date"].astype(str)
+    # 市场分档：强市前 3、弱市前 1（按模型概率）
+    ew = pd.read_csv(os.path.join(d.output, "市场状态.csv"), dtype={"date": str})
+    ok = dict(zip(ew["date"], ew["ok"].astype(bool)))
+    keep = []
+    for dt, g in picks.groupby("date"):
+        n = 3 if ok.get(dt, False) else 1
+        keep.append(g.sort_values("p", ascending=False).head(n))
+    picks = pd.concat(keep).reset_index(drop=True)
+    # 实时信号并入（有数据就按已有天数算，不等待 30 天）
+    live_path = os.path.join(d.output, "每日精选_最新.csv")
+    if os.path.exists(live_path):
+        lv = pd.read_csv(live_path, dtype={"code": str})
+        lv["date"] = lv["date"].astype(str)
+        lv = lv[~lv.set_index(["code", "date"]).index.isin(picks.set_index(["code", "date"]).index)]
+        lv["weak"] = lv["weak"].astype(bool)
+        picks = pd.concat([picks, lv[["code", "date", "p"]]], ignore_index=True)
+    print(f"分档 + 实时共 {len(picks)} 条（强 3 / 弱 1）")
+    univ = pd.read_csv(d.universe, dtype=str).dropna(subset=["symbol"])
+    names = dict(zip(univ["symbol"], univ["name"].fillna("")))
+
+    HS = list(range(31))
+    rows, paths = [], []
+    for code, g in picks.groupby("code"):
+        b = engine.load_bars(d.bars, code)
+        if b is None:
+            continue
+        ratio = (b["adjclose"] / b["close"]).to_numpy(float)
+        O = b["open"].to_numpy(float) * ratio
+        H = b["high"].to_numpy(float) * ratio
+        L = b["low"].to_numpy(float) * ratio
+        C = b["adjclose"].to_numpy(float)
+        V = b["volume"].to_numpy(float)
+        rawO = b["open"].to_numpy(float)
+        rawC = b["close"].to_numpy(float)
+        dates = b["date"].astype(str).to_numpy()
+        n = len(C)
+        idx = {dt: i for i, dt in enumerate(dates)}
+        vma5 = pd.Series(V).rolling(5).mean().to_numpy()
+        ma60 = pd.Series(C).rolling(60).mean().to_numpy()
+        tr = np.maximum(H - L, np.maximum(np.abs(H - np.roll(C, 1)), np.abs(L - np.roll(C, 1))))
+        atr20 = pd.Series(tr).rolling(20).mean().to_numpy()
+        for r in g.itertuples():
+            i = idx.get(r.date)
+            if i is None:
+                continue
+            rec = {"code": code, "name": names.get(code, code), "date": r.date,
+                   "entry_date": None, "close": round(float(rawC[i]), 2), "entry": None,
+                   "score": round(float(r.p) * 100, 1), "rn": None, "hd": 0,
+                   "exit_ret": None, "exit_day": None, "exit_way": "待入场",
+                   "pc": round(float(C[i] / C[i - 1] - 1) * 100, 2) if i > 0 else 0.0,
+                   "at": round(float(atr20[i] / C[i] * 100), 2) if np.isfinite(atr20[i]) and C[i] > 0 else 0.0,
+                   "dm": round(float(C[i] / ma60[i] - 1) * 100, 2) if np.isfinite(ma60[i]) and ma60[i] > 0 else 0.0,
+                   "g6": round(float(C[i] / C[i - 60] - 1) * 100, 2) if i >= 60 else 0.0,
+                   "tp": "每日精选",
+                   "vr": round(float(V[i] / vma5[i]), 2) if np.isfinite(vma5[i]) and vma5[i] > 0 else 0.0}
+            for h in HS:
+                rec[f"r{h}"] = None
+            # 建仓日 = 信号日之后的「下一个交易日」（按市场交易日历，不是次日）
+            nxt = None
+            for x in cal:
+                if x > r.date:
+                    nxt = x
+                    break
+            if nxt is None:
+                rows.append(rec)
+                continue
+            rec["entry_date"] = nxt
+            j = idx.get(nxt)
+            if j is None:
+                rows.append(rec)          # 交易日历有、但该股当天没数据（停牌/未更新）→ 待入场
+                continue
+            gap = O[j] / C[i] - 1
+            if gap >= 0.01:                      # 次日高开 ≥1% 放弃
+                continue
+            entry = O[j]
+            if entry <= 0:
+                continue
+            avail = n - 1 - j                     # 已可用的持有交易日数
+            rec["entry_date"] = str(dates[j])
+            rec["entry"] = round(float(rawO[j]), 3)
+            rec["hd"] = int(avail + 1)
+            for h in HS:
+                if h <= avail:
+                    rec[f"r{h}"] = round(float(C[j + h] / entry - 1) * 100, 2)
+            rec["rn"] = round(float(C[-1] / entry - 1) * 100, 2)
+            ret, days, way = None, None, "持有中"
+            for m in range(j, min(j + HOLD, n)):
+                d_ = m - j + 1
+                if L[m] <= entry * (1 + SL / 100):
+                    ret = SL / 100 if O[m] >= entry * (1 + SL / 100) else O[m] / entry - 1
+                    days, way = d_, "止损"
+                    break
+                if H[m] >= entry * (1 + TP / 100):
+                    ret = TP / 100 if O[m] <= entry * (1 + TP / 100) else O[m] / entry - 1
+                    days, way = d_, "止盈"
+                    break
+            if ret is None and avail >= HOLD - 1:
+                ret, days, way = C[j + HOLD - 1] / entry - 1, HOLD, "到期"
+            if ret is not None:
+                rec["exit_ret"] = round(ret * 100, 2)
+                rec["exit_day"] = int(days)
+                rec["exit_way"] = way
+                paths.append((code, r.date, float(rawO[j]), ret * 100, int(days)))
+            else:
+                rec["exit_way"] = "持有中"
+            rows.append(rec)
+    out = pd.DataFrame(rows).sort_values(["date", "score"], ascending=[True, False])
+    out.to_csv(os.path.join(d.output, "每日精选_最终.csv"), index=False, encoding="utf-8-sig")
+    done = out[out["exit_ret"].notna()]
+    v = done["exit_ret"]
+    print(f"定稿 {len(out)} 条，覆盖 {out['date'].nunique()} 天；已完成 {len(done)}，持有中 {len(out)-len(done)}")
+    print(f"胜率 {(v>0).mean()*100:.2f}%  均值 {v.mean():+.3f}%  中位 {v.median():+.2f}%  持有 {done['exit_day'].mean():.1f} 天")
+
+    def nn(x):
+        return None if x is None or pd.isna(x) else float(x)
+    arr = [{"c": r.code, "n": r.name, "b": "", "d": r.date,
+            "e": r.entry_date if isinstance(r.entry_date, str) else None,
+            "cl": nn(r.close), "en": nn(r.entry),
+            **{f"r{h}": nn(getattr(r, f"r{h}", None)) for h in HS},
+            "rn": nn(r.rn), "hd": int(r.hd),
+            "ex": nn(r.exit_ret), "exd": nn(r.exit_day), "exw": r.exit_way,
+            "s": int(round(r.score)), "p": "每日精选", "pa": "每日精选",
+            "pc": nn(r.pc), "vr": r.vr, "at": nn(r.at), "ad": 0,
+            "dm": nn(r.dm), "g6": nn(r.g6), "tp": r.tp} for r in out.itertuples()]
+    with io.open(os.path.join(DD, "signals_daily.js"), "w", encoding="utf-8") as f:
+        f.write("window.__SIGNALS_DAILY=")
+        json.dump(arr, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";")
+
+    # 路径分位 + 规则 + 分布 + 资金（只用已完成退出的）
+    sig2 = out[out["exit_ret"].notna()][["code", "date", "entry_date", "entry"]].copy()
+    sig2["stop_adj"] = np.nan
+    pth, path_arrays = path_stats.build_paths(d, sig2)
+    pth.to_csv(os.path.join(d.output, "每日精选_持仓路径.csv"), index=False, encoding="utf-8-sig")
+    gain = pth["max_gain"].to_numpy(); dd_ = pth["max_dd"].to_numpy()
+    edges = np.linspace(XMIN, XMAX, NBIN + 1); centers = (edges[:-1] + edges[1:]) / 2
+
+    def pack(x, key):
+        # 与 V3 的 dist.js 同口径：hist/norm 都输出「概率密度」，纵轴才叫得对
+        bw = (XMAX - XMIN) / NBIN
+        hist = np.histogram(np.clip(x, XMIN, XMAX), edges)[0] / (len(x) * bw)
+        mu, sd = float(np.mean(x)), float(np.std(x))
+        pdf = np.exp(-0.5 * ((centers - mu) / sd) ** 2) / (sd * np.sqrt(2 * np.pi))
+        return {"hist": [round(float(v), 5) for v in hist],
+                "mu": round(mu, 2), "median": round(float(np.median(x)), 2),
+                "sd": round(sd, 2), "norm": [round(float(y), 5) for y in pdf],
+                key: round(float((x > 0).mean() * 100 if key == "pos_share" else (x < 0).mean() * 100), 1)}
+    with io.open(os.path.join(DD, "dist_daily.js"), "w", encoding="utf-8") as f:
+        f.write("window.__DIST_DAILY=")
+        json.dump({"n": int(len(pth)), "xmin": XMIN, "xmax": XMAX,
+                   "centers": [round(float(x), 2) for x in centers],
+                   "gain": pack(gain, "pos_share"), "dd": pack(dd_, "neg_share")},
+                  f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";")
+
+    QS = path_stats.QS
+    q = pd.DataFrame({"分位": [f"{x}%" for x in QS],
+                      "最大涨幅%": [round(float(np.percentile(gain, x)), 2) for x in QS],
+                      "最大跌幅%": [round(float(np.percentile(dd_, x)), 2) for x in QS]})
+    q = pd.concat([q, pd.DataFrame({"分位": ["平均", "中位", "最大", "最小"],
+                                    "最大涨幅%": [round(gain.mean(), 2), round(np.median(gain), 2),
+                                              round(gain.max(), 2), round(gain.min(), 2)],
+                                    "最大跌幅%": [round(dd_.mean(), 2), round(np.median(dd_), 2),
+                                              round(dd_.max(), 2), round(dd_.min(), 2)]})], ignore_index=True)
+    rules = []
+    r, w, dy = path_stats.simulate(path_arrays, None, None)
+    rules.append(path_stats.summarize("基线：持满 30 日", r, w, dy))
+    r, w, dy = path_stats.simulate(path_arrays, 8.0, -15.0)
+    rules.append(path_stats.summarize("模型精选：8% 止盈 / -15% 止损 / 30 日", r, w, dy))
+    for pct in QS:
+        tp = round(float(np.percentile(gain, pct)), 2)
+        r, w, dy = path_stats.simulate(path_arrays, tp, None)
+        rules.append(path_stats.summarize(f"止盈 = p{pct} (+{tp:.2f}%)", r, w, dy))
+    with io.open(os.path.join(DD, "pathstats_daily.js"), "w", encoding="utf-8") as f:
+        f.write("window.__PATHSTATS_DAILY=")
+        json.dump({"q": q.to_dict(orient="records"), "rules": rules}, f,
+                  ensure_ascii=False, separators=(",", ":"))
+        f.write(";")
+
+    cal = sorted(pd.read_csv(os.path.join(d.output, "benchmark_forward.csv"),
+                             dtype={"date": str}).query("horizon == 1")["date"].unique())
+    pos = {x: i for i, x in enumerate(cal)}
+    # 资金口径：每笔等额 UNIT 美元。
+    # 原来的「1 股/笔」会被复权后的高价票放大（SCO 复权价 $3,000+、ZSL $4,000+），
+    # 一笔顶几十笔，月度收益率能到 -75%，完全不能当组合收益看。
+    UNIT = 10000.0
+    add = np.zeros(len(cal) + 1); sub = np.zeros(len(cal) + 1)
+    ev = np.zeros(len(cal) + 1); ev2 = np.zeros(len(cal) + 1)
+    pnl, cnt_m = {}, {}
+    for code, date, entry, xret, xday in paths:
+        i0 = pos.get(str(date))
+        if i0 is None:
+            continue
+        i_in = min(i0 + 1, len(cal) - 1)          # 资金占用从建仓日开始，不是信号日
+        i1 = min(i0 + int(xday), len(cal) - 1)
+        add[i_in] += UNIT; sub[i1] += UNIT; ev[i_in] += 1; ev2[i1] += 1
+        m = cal[i1][:7]
+        pnl[m] = pnl.get(m, 0.0) + UNIT * xret / 100.0
+        cnt_m[m] = cnt_m.get(m, 0) + 1
+    cap = np.cumsum(add - sub)[:len(cal)]; cnt = np.cumsum(ev - ev2)[:len(cal)]
+    df = pd.DataFrame({"date": cal, "cap": cap, "cnt": cnt}); df["ym"] = df["date"].str[:7]
+    g = df.groupby("ym").agg(avg_cap=("cap", "mean"), avg_cnt=("cnt", "mean"))
+    g["pnl"] = [pnl.get(m, 0.0) for m in g.index]
+    g["ret"] = np.where(g["avg_cap"] > 0, g["pnl"] / g["avg_cap"] * 100, np.nan)
+    months = [{"月份": ym, "平均在持仓位数": round(float(r["avg_cnt"]), 1),
+               "月均在持本金_1股": round(float(r["avg_cap"]), 0),
+               "当月平仓笔数": int(cnt_m.get(ym, 0)),
+               "当月盈亏_1股": round(float(r["pnl"]), 2),
+               "月度收益率%": None if pd.isna(r["ret"]) else round(float(r["ret"]), 2)}
+              for ym, r in g.iterrows()]
+    total = sum(pnl.values())
+    valid = [m["月度收益率%"] for m in months if m["月度收益率%"] is not None]
+    # 分母只能是「真正有持仓的月份」：原口径用全部自然月（含 2010 年前的空月份），
+    # 会把月均盈亏和月均收益率摊薄 20% 以上。
+    act = len(valid)
+    avg_cap = float(np.mean([m["月均在持本金_1股"] for m in months if m["月度收益率%"] is not None])) if act else 0.0
+    avg_pnl = total / act if act else 0.0
+    avg_ret = float(np.mean(valid)) if valid else 0.0
+    peak = int(np.argmax(cap))
+    overall = {"n": len(paths), "days": len(cal), "months": act,
+               "all_months": len(months), "unit": UNIT,
+               "sizing": f"每笔等额 ${UNIT:,.0f}",
+               "avg_month_capital_1": round(avg_cap, 0), "avg_month_new_1": 0,
+               "avg_positions": round(float(g["avg_cnt"].mean()), 1),
+               "avg_month_pnl_1": round(avg_pnl, 2), "avg_month_ret": round(avg_ret, 2),
+               "annual_ret": round(((1 + avg_ret / 100) ** 12 - 1) * 100, 2),
+               "simple_annual": round(avg_ret * 12, 2),
+               "annual_irr": round(((1 + avg_ret / 100) ** 12 - 1) * 100, 2),
+               "peak_capital_1": round(float(cap[peak]), 0), "peak_date": cal[peak],
+               "win_months": int(sum(1 for x in valid if x > 0)), "valid_months": act}
+    with io.open(os.path.join(DD, "capital_daily.js"), "w", encoding="utf-8") as f:
+        f.write("window.__CAPITAL_DAILY=")
+        json.dump({"months": months, "overall": overall}, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";")
+    print("signals/panel 数据已更新")
+
+
+if __name__ == "__main__":
+    main()

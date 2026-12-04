@@ -1,0 +1,137 @@
+# -*- coding: utf-8 -*-
+"""用「路径质量」模型做每日精选：滚动训练（walk-forward），每天按概率取前 3。
+
+训练/预测切分（全部为样本外预测）：
+  训练 2005-2009 → 预测 2010-2013
+  训练 2005-2013 → 预测 2014-2017
+  训练 2005-2017 → 预测 2018-2021
+  训练 2005-2021 → 预测 2022-2026
+
+输出 output/每日精选_模型_信号.csv（code/date/p）
+"""
+import os
+import sys
+
+import numpy as np
+import pandas as pd
+
+BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, BASE)
+OUT = os.path.join(BASE, "output")
+
+from lib import candle_filter, hot_filter  # noqa: E402
+
+SPLITS = [(2005, 2009, 2010, 2013), (2005, 2013, 2014, 2017),
+          (2005, 2017, 2018, 2021), (2005, 2021, 2022, 2026)]
+TOP_N = 3
+COOL = 6      # 同一只票间隔至少 6 个交易日（= 连续 5 个交易日内最多 1 次）
+
+
+def fit(X, y, lr=0.15, l2=1e-4, iters=400):
+    w = np.zeros(X.shape[1], dtype=np.float32); b = 0.0
+    pos = y.mean(); sw = np.where(y == 1, 0.5 / pos, 0.5 / (1 - pos)).astype(np.float32)
+    for _ in range(iters):
+        p = 1 / (1 + np.exp(-(X @ w + b)))
+        g = (p - y) * sw
+        w -= lr * (X.T @ g / len(y) + l2 * w)
+        b -= lr * g.mean()
+    return w, b
+
+
+def main():
+    z = np.load(os.path.join(OUT, "daily_ml.npz"))
+    X, y, day = z["X"], z["y"], z["day"]
+    r2, r8 = z["r2"], z["r8"]
+    cidx, codes = z["cidx"], z["codes"]
+    mg, md = z["mg"], z["md"]
+    cal = sorted(pd.read_csv(os.path.join(OUT, "benchmark_forward.csv"),
+                             dtype={"date": str}).query("horizon == 1")["date"].unique())
+    years = np.array([int(cal[d][:4]) if 0 <= d < len(cal) else 0 for d in day])
+
+    prob = np.full(len(y), np.nan, dtype=np.float32)
+    for tr0, tr1, te0, te1 in SPLITS:
+        tr = (years >= tr0) & (years <= tr1)
+        te = (years >= te0) & (years <= te1)
+        if tr.sum() < 1000 or te.sum() == 0:
+            continue
+        mu, sd = X[tr].mean(axis=0), X[tr].std(axis=0) + 1e-6
+        Xt = np.clip((X[tr] - mu) / sd, -6, 6)
+        Xe = np.clip((X[te] - mu) / sd, -6, 6)
+        w, b = fit(Xt, y[tr].astype(np.float32))
+        prob[te] = 1 / (1 + np.exp(-(Xe @ w + b)))
+        print(f"训练 {tr0}-{tr1} → 预测 {te0}-{te1}：{te.sum()} 条", flush=True)
+
+    valid = np.isfinite(prob)
+    print(f"样本外预测 {valid.sum()} 条（{years[valid].min()}-{years[valid].max()}）")
+
+    # 信号日 K 线形态（跳空/小实体/十字星 不算信号）
+    cpath = os.path.join(OUT, "daily_ml_candle.npz")
+    nanv = np.full(len(y), np.nan)
+    if os.path.exists(cpath):
+        cf = np.load(cpath)
+        body_r, up_sh, dn_sh = cf["body_r"], cf["up_sh"], cf["dn_sh"]
+        r5, dm60 = cf["r5"], cf["dm60"]
+        if len(body_r) != len(y):
+            print("！形态特征与数据集长度不一致，跳过形态过滤")
+            body_r = up_sh = dn_sh = r5 = dm60 = nanv
+    else:
+        print("！缺少 daily_ml_candle.npz（先跑 scripts/build_candle_feat.py），本次不做形态过滤")
+        body_r = up_sh = dn_sh = r5 = dm60 = nanv
+    bad_candle = candle_filter.mask(body_r, up_sh, dn_sh)
+    # 位置过热（已经涨了一大截的不追）
+    bad_hot = hot_filter.mask(r5, dm60)
+    print(f"形态过滤：{candle_filter.label()}，候选里剔除 {int(bad_candle[valid].sum())} 条"
+          f"（{bad_candle[valid].mean()*100:.1f}%）")
+    print(f"过热过滤：{hot_filter.label()}，候选里剔除 {int(bad_hot[valid].sum())} 条"
+          f"（{bad_hot[valid].mean()*100:.1f}%）")
+
+    # 每天取前 3；同一只票 5 个交易日内只触发一次
+    idx = np.flatnonzero(valid)
+    order = np.lexsort((-prob[idx], day[idx]))
+    idx = idx[order]
+    picked, cnt, last_day = [], {}, {}
+    n_mcd = n_candle = n_hot = 0
+    for i in idx:
+        d = day[i]
+        if cnt.get(d, 0) >= TOP_N:   # 当天已选满，后面的候选不再考虑
+            continue
+        if X[i, -1] < 0.5:          # MACD 能量柱走弱（红缩/转绿/绿放大）→ 过滤
+            n_mcd += 1
+            continue
+        if bad_candle[i]:           # 跳空 / 小实体 / 十字星 → 不算信号
+            n_candle += 1
+            continue
+        if bad_hot[i]:              # 短期涨太多 / 离 MA60 太远 → 不追
+            n_hot += 1
+            continue
+        c = int(cidx[i])
+        if d - last_day.get(c, -10 ** 9) <= 5:
+            continue
+        cnt[d] = cnt.get(d, 0) + 1
+        last_day[c] = d
+        picked.append(i)
+    picked = np.array(picked)
+    codes_sel = codes[cidx[picked]]
+    dates = np.array([cal[d] for d in day[picked]])
+    out = pd.DataFrame({"code": codes_sel, "date": dates, "p": prob[picked].round(4)})
+    out.to_csv(os.path.join(OUT, "每日精选_模型_信号.csv"), index=False, encoding="utf-8-sig")
+
+    yy = y[picked]; hit = mg[picked] >= 8; brk = md[picked] < -15
+    print(f"样本外精选 {len(out)} 条，覆盖 {out['date'].nunique()} 天，日均 {len(out)/out['date'].nunique():.2f}"
+          f"（跳过：MACD 走弱 {n_mcd}、形态 {n_candle}、过热 {n_hot}）")
+    print(f"达标率 {(yy.mean()*100):.1f}%  摸8% {hit.mean()*100:.1f}%  破15% {brk.mean()*100:.1f}%")
+    print(f"8%档 胜率 {(r8[picked]>0).mean()*100:.1f}%  均值 {r8[picked].mean():+.3f}%")
+    print(f"2%档 胜率 {(r2[picked]>0).mean()*100:.1f}%  均值 {r2[picked].mean():+.3f}%")
+    pd.DataFrame([{"笔数": len(out), "覆盖天数": int(out["date"].nunique()),
+                   "日均": round(len(out) / out["date"].nunique(), 2),
+                   "达标率%": round(yy.mean() * 100, 1), "摸8%": round(hit.mean() * 100, 1),
+                   "破15%": round(brk.mean() * 100, 1),
+                   "8%档胜率%": round((r8[picked] > 0).mean() * 100, 1),
+                   "8%档均值%": round(float(r8[picked].mean()), 3),
+                   "2%档胜率%": round((r2[picked] > 0).mean() * 100, 1),
+                   "2%档均值%": round(float(r2[picked].mean()), 3)}]).to_csv(
+        os.path.join(OUT, "每日精选_模型_汇总.csv"), index=False, encoding="utf-8-sig")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,29 @@
+# ===== 不纳入版本控制：可由脚本重建的派生物 =====
+
+# 行情原始数据（443M，fetch_daily.py 可重抓）
+data/
+
+# 看板派生产物（662M，build_dashboard.py 可重建）
+dashboard/data/
+
+# 回测/选股产物（310M，跑脚本可重算）
+output/*.csv
+output/*.npz
+output/*.xlsx
+output/*.png
+output/*.json
+output/早晨之星/
+
+# 历史归档
+archive/
+
+# 日志
+logs/
+
+# 临时调试
+_joby_check.json
+scripts/_*.py
+
+# Python
+__pycache__/
+*.pyc
