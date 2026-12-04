@@ -32,6 +32,7 @@ from lib.paths import mdirs  # noqa: E402
 HOLD = 10
 SL_PAD = 0.3        # 止损 = 信号日低点 − 0.3×ATR
 TP_MULT = 2.0       # 止盈 = 2 × 止损距离
+TP_CAP = 8.0        # 单笔止盈上限（%）：与趋势单统一，最多赚 8%
 TOP_N = 8           # 每天最多几只（日均 4.7 条，实际几乎不截断）
 MIN_DMA200 = -15.0  # 个股距 MA200 上限（%），必须深跌
 IDX_D1_MIN = -1.0   # 指数当日跌幅下限（%），低于此值不买
@@ -122,7 +123,8 @@ def main():
             if sl >= entry:
                 continue
             risk = (entry - sl) / entry
-            tp = entry * (1 + TP_MULT * risk)
+            # 2R 止盈，但单笔收益硬顶 8%（与趋势单同一条约束）
+            tp = entry * min(1 + TP_MULT * risk, 1 + TP_CAP / 100)
             # 逐日走出场
             exit_ret = exit_day = exit_way = None
             exit_date = ""

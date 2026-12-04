@@ -157,7 +157,7 @@
       <span id="zoomVal" style="font-size:12px;color:#6b7280">100%</span></div></div>
   <div class="f"><label>退出规则</label>
     <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#374151;height:31px">
-      <input type="checkbox" id="stop15" checked style="width:auto"> <span id="stoplabel">按清仓标准（止盈 4×ATR / 止损 2×ATR / 30日到期）；不勾=持满 30 日</span></label></div>
+      <input type="checkbox" id="stop15" checked style="width:auto"> <span id="stoplabel">按清仓标准（止盈 min(4×ATR, 8%) / 止损 2×ATR / 30日到期）；不勾=持满 30 日</span></label></div>
   <div class="f"><label>单笔股数（股/笔）</label>
     <input type="number" id="cap" value="1" min="1" step="1" style="width:94px"></div>
   <div class="f"><label>&nbsp;</label>
@@ -256,7 +256,7 @@
 <section class="legend card" id="simsec">
   <h3 id="simtitle">资金模拟（本金 $100,000，每笔 = 净值 × 1/槽位（V3 约 3.0%），现金不足跳过）
     <span style="font-weight:400;color:#6b7280;font-size:12px;margin-left:10px">
-      按次开盘入场 · 止盈 4×ATR / 止损 2×ATR / 30日到期 · 逐日盯市</span></h3>
+      按次开盘入场 · 止盈 min(4×ATR, 8%) / 止损 2×ATR / 30日到期 · 逐日盯市</span></h3>
   <div class="stats" id="simsum" style="padding:0 0 10px;background:transparent;border:0"></div>
   <canvas id="simcv" style="width:100%;height:380px;display:block"></canvas>
   <div style="font-size:13px;color:#4b5563;margin:12px 0 6px">三条提收益路径对比（V3 主策略，本金 10 万）</div>
@@ -332,21 +332,21 @@
   </div>
 </section>
 
-<script src="data/build_info.js?v=20261204160805"></script>
-<script src="data/signals.js?v=20261204160805"></script>
-<script src="data/signals_k6.js?v=20261204160805"></script>
-<script src="data/pathstats.js?v=20261204160805"></script>
-<script src="data/pathstats_d1.js?v=20261204160805"></script>
-<script src="data/pathstats_daily.js?v=20261204160805"></script>
-<script src="data/dist.js?v=20261204160805"></script>
-<script src="data/dist_d1.js?v=20261204160805"></script>
-<script src="data/dist_daily.js?v=20261204160805"></script>
-<script src="data/capital.js?v=20261204160805"></script>
-<script src="data/capital_d1.js?v=20261204160805"></script>
-<script src="data/capital_daily.js?v=20261204160805"></script>
-<script src="data/capsim.js?v=20261204160805"></script>
-<script src="data/bench.js?v=20261204160805"></script>
-<script src="data/drawdown.js?v=20261204160805"></script>
+<script src="data/build_info.js?v=20261204170043"></script>
+<script src="data/signals.js?v=20261204170043"></script>
+<script src="data/signals_k6.js?v=20261204170043"></script>
+<script src="data/pathstats.js?v=20261204170043"></script>
+<script src="data/pathstats_d1.js?v=20261204170043"></script>
+<script src="data/pathstats_daily.js?v=20261204170043"></script>
+<script src="data/dist.js?v=20261204170043"></script>
+<script src="data/dist_d1.js?v=20261204170043"></script>
+<script src="data/dist_daily.js?v=20261204170043"></script>
+<script src="data/capital.js?v=20261204170043"></script>
+<script src="data/capital_d1.js?v=20261204170043"></script>
+<script src="data/capital_daily.js?v=20261204170043"></script>
+<script src="data/capsim.js?v=20261204170043"></script>
+<script src="data/bench.js?v=20261204170043"></script>
+<script src="data/drawdown.js?v=20261204170043"></script>
 <script>
 const HZ = {r0:"0日", r1:"1日", r2:"2日", r3:"3日", r4:"4日", r5:"5日", r6:"6日", r7:"7日", r8:"8日", r9:"9日", r10:"10日", r11:"11日", r12:"12日", r13:"13日", r14:"14日", r15:"15日", r16:"16日", r17:"17日", r18:"18日", r19:"19日", r20:"20日", r21:"21日", r22:"22日", r23:"23日", r24:"24日", r25:"25日", r26:"26日", r27:"27日", r28:"28日", r29:"29日", r30:"30日"};
 const PATS_V3 = ["红三兵","大阳线","看涨吞没","一阳穿多线"];   // 路径 A 的 K1~K4
@@ -545,7 +545,7 @@ function renderStats(h,cap){
   const ctlOpen=open.length
     ?`<div><span class="k">未清仓浮动（按最新收盘）</span><b class="${openAvg>0?"up":"down"}">${sgn2(openAvg)}</b><span class="muted12">${open.length} 笔均值</span></div>`:"";
   const ctlExit=STOP_ON()
-    ?`<div><span class="k">清仓赚 / 亏</span><b class="up">${winCnt}</b> / <b class="down">${lossCnt}</b> 笔<span class="muted12">止盈 4×ATR / ${SL_LABEL()} / 满 30 日</span></div>`:"";
+    ?`<div><span class="k">清仓赚 / 亏</span><b class="up">${winCnt}</b> / <b class="down">${lossCnt}</b> 笔<span class="muted12">止盈 min(4×ATR, 8%) / ${SL_LABEL()} / 满 30 日</span></div>`:"";
 
   $("stats").innerHTML=`
     <div><span class="k">命中信号</span><b>${n.toLocaleString()}</b> 条<span class="muted12">（已了结 ${done.length.toLocaleString()} / 未清仓 ${open.length.toLocaleString()}）</span></div>
@@ -1735,7 +1735,7 @@ function useStrategy(mode){
     dl.textContent = "筛选条件与公式 →";
   }
   const _sl = document.getElementById("stoplabel");
-  if (_sl) _sl.textContent = `按清仓标准（止盈 4×ATR / ${SL_LABEL()} / 30日到期）；不勾=持满 30 日`;
+  if (_sl) _sl.textContent = `按清仓标准（止盈 min(4×ATR, 8%) / ${SL_LABEL()} / 30日到期）；不勾=持满 30 日`;
   PAGE = 1; SEL = null;
   // 三个面板跟随顶部策略：选 D1 时面板也切到 D1 口径
   ["capStrat", "distStrat", "pathStrat"].forEach(id => {

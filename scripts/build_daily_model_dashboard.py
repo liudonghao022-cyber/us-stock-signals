@@ -27,7 +27,10 @@ TP, SL, HOLD = 6.0, -15.0, 30
 #   4ATR/2ATR         胜率 42.0%  均值 +0.922%  盈亏比 1.67  年化 9.38%  回撤 -21.74%
 #   12%/-6%（固定）   胜率 39.4%  均值 +0.620%  盈亏比 1.79  年化 8.78%  回撤 -16.76%
 # 选 4ATR/2ATR：年化持平、回撤少 4.8pp、盈亏比从 0.51 提到 1.67（亏损不再 3 倍于盈利）
-TP_ATR, TP_MIN, TP_MAX = 4.0, 4.0, 30.0
+# 2026-12-04 追加硬约束：单笔止盈上限 8%（用户定的口径，之前放到 30% 是错的，
+#   导致 98.7% 的信号止盈位在 8% 以上、中位 15.4%，一笔赚 12% 很常见）
+#   现在 TP = min(4×ATR, 8%)，下限 4%：只有 ATR<2% 的低波动票才会低于 8%
+TP_ATR, TP_MIN, TP_MAX = 4.0, 4.0, 8.0
 SL_ATR, SL_MIN, SL_MAX = 2.0, 2.5, 12.0
 # 弱市每天出几只：0 = 空仓等。2026-12-04 起改为「弱市用反弹策略」（见 build_weak_rebound.py）
 # 弱市照做趋势策略：信号均值 -0.08%、破 -15% 概率 30.1%，亏损年里弱市占比 31.2%（盈利年仅 3.1%）
@@ -350,6 +353,11 @@ def main():
     # 逐日盯市（现金 + 持仓按 d1..d30 收盘价估值），现金不足就跳过该信号。
     # 槽位由信号频率推导，与 scripts/capital_plan.py 同口径，两者结果应一致。
     INIT = 100000.0
+    # 压力测试用：--fee=0.3 表示每笔双边佣金+滑点合计 0.3%（回测默认零成本，是乐观的）
+    FEE = 0.0
+    for _a in sys.argv[1:]:
+        if _a.startswith("--fee="):
+            FEE = float(_a.split("=", 1)[1])
     hold_avg = float(np.mean([p[4] for p in paths])) if paths else 20.0
     conc = max(1.0, (len(paths) / (len(cal) / 21.0)) * hold_avg / 21.0)
     slots = round(max(3.0, min(conc, 40.0)), 2)
@@ -366,7 +374,7 @@ def main():
         if i0 is None or not np.isfinite(entry) or entry <= 0:
             continue
         i_in = min(i0 + 1, len(cal) - 1)
-        by_entry.setdefault(i_in, []).append((code, str(date), float(entry), float(xret), int(xday)))
+        by_entry.setdefault(i_in, []).append((code, str(date), float(entry), float(xret) - FEE, int(xday)))
 
     cash = INIT
     opens, last_eq = [], INIT
