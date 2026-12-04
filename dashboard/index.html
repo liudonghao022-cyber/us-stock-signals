@@ -321,21 +321,21 @@
   </div>
 </section>
 
-<script src="data/build_info.js?v=20261204150719"></script>
-<script src="data/signals.js?v=20261204150719"></script>
-<script src="data/signals_k6.js?v=20261204150719"></script>
-<script src="data/pathstats.js?v=20261204150719"></script>
-<script src="data/pathstats_d1.js?v=20261204150719"></script>
-<script src="data/pathstats_daily.js?v=20261204150719"></script>
-<script src="data/dist.js?v=20261204150719"></script>
-<script src="data/dist_d1.js?v=20261204150719"></script>
-<script src="data/dist_daily.js?v=20261204150719"></script>
-<script src="data/capital.js?v=20261204150719"></script>
-<script src="data/capital_d1.js?v=20261204150719"></script>
-<script src="data/capital_daily.js?v=20261204150719"></script>
-<script src="data/capsim.js?v=20261204150719"></script>
-<script src="data/bench.js?v=20261204150719"></script>
-<script src="data/drawdown.js?v=20261204150719"></script>
+<script src="data/build_info.js?v=20261204160805"></script>
+<script src="data/signals.js?v=20261204160805"></script>
+<script src="data/signals_k6.js?v=20261204160805"></script>
+<script src="data/pathstats.js?v=20261204160805"></script>
+<script src="data/pathstats_d1.js?v=20261204160805"></script>
+<script src="data/pathstats_daily.js?v=20261204160805"></script>
+<script src="data/dist.js?v=20261204160805"></script>
+<script src="data/dist_d1.js?v=20261204160805"></script>
+<script src="data/dist_daily.js?v=20261204160805"></script>
+<script src="data/capital.js?v=20261204160805"></script>
+<script src="data/capital_d1.js?v=20261204160805"></script>
+<script src="data/capital_daily.js?v=20261204160805"></script>
+<script src="data/capsim.js?v=20261204160805"></script>
+<script src="data/bench.js?v=20261204160805"></script>
+<script src="data/drawdown.js?v=20261204160805"></script>
 <script>
 const HZ = {r0:"0日", r1:"1日", r2:"2日", r3:"3日", r4:"4日", r5:"5日", r6:"6日", r7:"7日", r8:"8日", r9:"9日", r10:"10日", r11:"11日", r12:"12日", r13:"13日", r14:"14日", r15:"15日", r16:"16日", r17:"17日", r18:"18日", r19:"19日", r20:"20日", r21:"21日", r22:"22日", r23:"23日", r24:"24日", r25:"25日", r26:"26日", r27:"27日", r28:"28日", r29:"29日", r30:"30日"};
 const PATS_V3 = ["红三兵","大阳线","看涨吞没","一阳穿多线"];   // 路径 A 的 K1~K4
@@ -349,6 +349,7 @@ let RAW=[], ROWS=[], PAGE=1, SORT={k:"d",asc:false}, SEL=null;
 let CURIDX = new Map();
 let CURROW = new Map();   // code|date -> 该信号行（含出场日/止盈止损价），供图上高亮
 let CURMODE = "v3";   // 当前策略：v3 / k7 / k6 / d1 / daily（k7 与 v3 共用 st="v3" 的数据）
+let PENDING_LINK = null;   // 深链 ?c=&d= 待加载的信号（等策略数据到位后再执行）
 function buildCurIdx(){
   CURIDX = new Map();
   CURROW = new Map();
@@ -686,9 +687,23 @@ function draw(){
     vmax = Math.max(vmax, bars[i][5]);
     mmax = Math.max(mmax, Math.abs(VIEW.dif[i] || 0), Math.abs(VIEW.dea[i] || 0), Math.abs(VIEW.macd[i] || 0));
   }
+  // 均线只在「离价格不太远」时才计入纵轴范围：MA60 远离股价时（暴跌后抢反弹）
+  // 若强行把它算进来，K 线会被压成一条线，止盈/止损框也就看不见了。
+  const _clo = lo, _chi = hi, _rng = Math.max(1e-6, _chi - _clo);
   [VIEW.ma5, VIEW.ma10, VIEW.ma20, VIEW.ma60].forEach(ma => {
-    for (let i = i0; i < i1; i++) if (ma[i] != null){ lo = Math.min(lo, ma[i]); hi = Math.max(hi, ma[i]); }
+    for (let i = i0; i < i1; i++){
+      const v = ma[i];
+      if (v != null && v >= _clo - _rng && v <= _chi + _rng){ lo = Math.min(lo, v); hi = Math.max(hi, v); }
+    }
   });
+  // 当前信号的止盈/止损价也要进价格区间，否则区间框会被裁到画布外
+  const _act = VIEW.marks[VIEW.active];
+  const _arow = (_act && VIEW.code) ? (CURROW.get(VIEW.code + "|" + _act.t) || null) : null;
+  const _hasBox = !!(_arow && _arow.tpx != null && _arow.slx != null && _act.ei >= 0 && _arow.en > 0);
+  let TB = null;
+  if (_hasBox){
+    [_arow.tpx, _arow.slx].forEach(p => { if (p > 0){ lo = Math.min(lo, p); hi = Math.max(hi, p); } });
+  }
   if (!isFinite(lo) || !isFinite(hi) || hi <= lo){ lo = lo || 0; hi = (hi || 1) + 1; }
   const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
   if (!vmax) vmax = 1;
@@ -710,6 +725,63 @@ function draw(){
   CTX.strokeStyle = C_GRID;
   CTX.beginPath(); CTX.moveTo(padL, volTop - gap / 2); CTX.lineTo(W - padR, volTop - gap / 2); CTX.stroke();
   CTX.beginPath(); CTX.moveTo(padL, macdTop - gap / 2); CTX.lineTo(W - padR, macdTop - gap / 2); CTX.stroke();
+
+  // ---- 交易覆盖：入场点 / 止盈 / 止损 区间框（参考 TradingView 持仓框）----
+  // 收益区（入场→止盈）红、风险区（止损→入场）绿，越靠边界颜色越深；
+  // 区间宽度 = 入场日 → 出场日（还没出场就拉到右边界）。
+  if (_hasBox){
+    const en = _arow.en, tpx = _arow.tpx, slx = _arow.slx;
+    const ei = _act.ei, xi = (_act.xi != null && _act.xi >= 0) ? _act.xi : -1;
+    const xa = Math.max(padL, Math.min(W - padR - 1, X(ei)));
+    // 最短 26px：只持有 1~2 天的交易也要看得见这个框
+    const xb = xi >= 0 ? Math.min(W - padR, Math.max(xa + 26, X(xi))) : (W - padR);
+    const yEn = Y(en), yTp = Y(tpx), ySl = Y(slx);
+    const RR = (en > slx) ? (tpx - en) / (en - slx) : null;
+
+    // 收益区
+    let g = CTX.createLinearGradient(0, Math.min(yEn, yTp), 0, Math.max(yEn, yTp));
+    g.addColorStop(0, "rgba(224,72,58,.34)"); g.addColorStop(1, "rgba(224,72,58,.04)");
+    CTX.fillStyle = g;
+    CTX.fillRect(xa, Math.min(yEn, yTp), xb - xa, Math.abs(yTp - yEn));
+    // 风险区
+    g = CTX.createLinearGradient(0, Math.min(yEn, ySl), 0, Math.max(yEn, ySl));
+    g.addColorStop(0, "rgba(24,138,92,.04)"); g.addColorStop(1, "rgba(24,138,92,.34)");
+    CTX.fillStyle = g;
+    CTX.fillRect(xa, Math.min(yEn, ySl), xb - xa, Math.abs(ySl - yEn));
+
+    // 边界线
+    CTX.lineWidth = 1.2;
+    CTX.strokeStyle = "#dc2626";
+    CTX.beginPath(); CTX.moveTo(xa, yTp); CTX.lineTo(xb, yTp); CTX.stroke();
+    CTX.strokeStyle = "#16a34a";
+    CTX.beginPath(); CTX.moveTo(xa, ySl); CTX.lineTo(xb, ySl); CTX.stroke();
+    CTX.strokeStyle = "rgba(37,99,235,.9)"; CTX.setLineDash([4, 3]);
+    CTX.beginPath(); CTX.moveTo(xa, yEn); CTX.lineTo(xb, yEn); CTX.stroke();
+    // 左右竖边：让整个框读起来是一个矩形
+    CTX.setLineDash([2, 3]); CTX.strokeStyle = "rgba(107,114,128,.55)";
+    CTX.beginPath(); CTX.moveTo(xa, Math.min(yTp, ySl)); CTX.lineTo(xa, Math.max(yTp, ySl)); CTX.stroke();
+    CTX.beginPath(); CTX.moveTo(xb, Math.min(yTp, ySl)); CTX.lineTo(xb, Math.max(yTp, ySl)); CTX.stroke();
+    // 止盈/止损向右延伸的点线，方便对着后面的走势看「还没到」
+    CTX.strokeStyle = "rgba(220,38,38,.45)"; CTX.setLineDash([1, 3]);
+    CTX.beginPath(); CTX.moveTo(xb, yTp); CTX.lineTo(W - padR, yTp); CTX.stroke();
+    CTX.strokeStyle = "rgba(22,163,74,.45)";
+    CTX.beginPath(); CTX.moveTo(xb, ySl); CTX.lineTo(W - padR, ySl); CTX.stroke();
+    CTX.setLineDash([]);
+
+    // 入场点：空心圆（与 TradingView 一致）
+    CTX.beginPath(); CTX.arc(xa, yEn, 4.5, 0, Math.PI * 2);
+    CTX.fillStyle = "#ffffff"; CTX.fill();
+    CTX.strokeStyle = "#2563eb"; CTX.lineWidth = 1.8; CTX.stroke();
+
+    // 标签留到 K 线之后画（否则会被蜡烛盖住），这里只把几何信息存起来
+    const ptxt = v => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+    const tP = _arow.tpp != null ? _arow.tpp : (tpx / en - 1) * 100;
+    const sP = _arow.slp != null ? _arow.slp : (slx / en - 1) * 100;
+    TB = {xa, xb, yEn, yTp, ySl, en, tpx, slx, RR,
+          tTxt: `止盈 ${tpx.toFixed(2)}（${ptxt(tP)}）`,
+          sTxt: `止损 ${slx.toFixed(2)}（${ptxt(sP)}）`,
+          eTxt: `开仓 ${en.toFixed(2)}` + (RR != null ? ` · 盈亏比 1:${RR.toFixed(1)}` : "")};
+  }
 
   // ---- 成交量 ----
   for (let i = i0; i < i1; i++){
@@ -745,6 +817,61 @@ function draw(){
     }
     CTX.stroke();
   });
+
+  // ---- 交易覆盖的标签（K 线之后画，避免被蜡烛盖住）----
+  if (TB){
+    const {xa, xb, yEn, yTp, ySl, en, tpx, slx, tTxt, sTxt, eTxt} = TB;
+    // 右侧价格轴色块
+    const axisTag = (y, txt, bg) => {
+      CTX.font = "bold 10px sans-serif";
+      const tw = Math.min(padR - 4, CTX.measureText(txt).width + 8);
+      CTX.fillStyle = bg;
+      CTX.fillRect(W - padR + 1, y - 7, tw, 14);
+      CTX.fillStyle = "#fff"; CTX.textAlign = "left"; CTX.textBaseline = "middle";
+      CTX.fillText(txt, W - padR + 5, y);
+    };
+    axisTag(yTp, tpx.toFixed(2), "#dc2626");
+    axisTag(ySl, slx.toFixed(2), "#16a34a");
+    if (Math.abs(yEn - yTp) > 15 && Math.abs(yEn - ySl) > 15) axisTag(yEn, en.toFixed(2), "#2563eb");
+
+    const pill = (px, py, txt, bg) => {
+      CTX.font = "bold 10px sans-serif";
+      const w = CTX.measureText(txt).width + 10, h = 15;
+      const x = Math.max(padL, Math.min(W - padR - w - 2, px));
+      CTX.fillStyle = bg;
+      if (CTX.roundRect){ CTX.beginPath(); CTX.roundRect(x, py - h / 2, w, h, 3); CTX.fill(); }
+      else CTX.fillRect(x, py - h / 2, w, h);
+      CTX.fillStyle = "#fff"; CTX.textAlign = "left"; CTX.textBaseline = "middle";
+      CTX.fillText(txt, x + 5, py + 0.5);
+    };
+
+    if (Math.abs(ySl - yTp) >= 64){
+      // 区间够高：标签贴着各自的线
+      pill(xa + 10, yTp - 12, tTxt, "#dc2626");
+      pill(xa + 10, ySl + 12, sTxt, "#16a34a");
+      if (Math.abs(yEn - yTp) > 20 && Math.abs(ySl - yEn) > 20) pill(xa + 10, yEn, eTxt, "rgba(37,99,235,.92)");
+    } else {
+      // 区间被压扁（1~3 天的短打 / 视野内均线拉得很开）：改成一块竖排信息卡，避免文字互相压住
+      const rows = [[tTxt, "#dc2626"], [eTxt, "#2563eb"], [sTxt, "#16a34a"]];
+      CTX.font = "bold 10px sans-serif";
+      const w = Math.max(...rows.map(r => CTX.measureText(r[0]).width)) + 18;
+      const h = rows.length * 14 + 8;
+      const x = Math.max(padL, Math.min(W - padR - w - 2, xa + 4));
+      // 优先放在框的上方；上方没地方就放框的下方
+      let y = Math.min(yTp, ySl) - h - 6;
+      if (y < padT + 2) y = Math.min(padT + priceH - h - 2, Math.max(yTp, ySl) + 6);
+      CTX.fillStyle = "rgba(255,255,255,.96)"; CTX.strokeStyle = "#d6dbe6"; CTX.lineWidth = 1;
+      if (CTX.roundRect){ CTX.beginPath(); CTX.roundRect(x, y, w, h, 4); CTX.fill(); CTX.stroke(); }
+      else { CTX.fillRect(x, y, w, h); CTX.strokeRect(x, y, w, h); }
+      rows.forEach((r, i) => {
+        const cy = y + 4 + 14 * i + 7;
+        CTX.fillStyle = r[1];
+        CTX.beginPath(); CTX.arc(x + 8, cy, 3, 0, Math.PI * 2); CTX.fill();
+        CTX.fillStyle = "#111827"; CTX.textAlign = "left"; CTX.textBaseline = "middle";
+        CTX.fillText(r[0], x + 15, cy);
+      });
+    }
+  }
 
   // ---- MACD 面板 ----
   const y0 = Ym(0);
@@ -832,9 +959,11 @@ function draw(){
     CTX.closePath(); CTX.fill();
     if (isActive){
       CTX.font = "11px sans-serif"; CTX.textAlign = "center"; CTX.textBaseline = "bottom";
-      CTX.fillStyle = "#92400e";
       const label = m.lbl || (m.x.split(" · ")[0] + " · " + m.s + "分");
-      CTX.fillText(label, Math.max(56, Math.min(W - 64, x)), top - 17);
+      const lx = Math.max(56, Math.min(W - 64, x)), lw = CTX.measureText(label).width;
+      CTX.fillStyle = "rgba(255,255,255,.86)"; CTX.fillRect(lx - lw / 2 - 3, top - 30, lw + 6, 14);
+      CTX.fillStyle = "#92400e";
+      CTX.fillText(label, lx, top - 17);
       if (m.ei != null && m.ei >= i0 && m.ei < i1){
         const xe = X(m.ei);
         CTX.strokeStyle = "rgba(37,99,235,.4)"; CTX.setLineDash([3, 3]);
@@ -847,8 +976,8 @@ function draw(){
         const col = m.xw === "止盈" ? "#dc2626" : (m.xw === "止损" ? "#16a34a" : "#6b7280");
         const bg  = m.xw === "止盈" ? "rgba(220,38,38,.10)"
                   : (m.xw === "止损" ? "rgba(22,163,74,.10)" : "rgba(107,114,128,.10)");
-        // 整段高亮带（入场 → 出场）
-        if (m.ei != null && m.ei >= i0 && m.ei < i1 && m.xi > m.ei){
+        // 整段高亮带（入场 → 出场）；有止盈/止损框时不再画，否则两层色块糊在一起
+        if (m.ei != null && m.ei >= i0 && m.ei < i1 && m.xi > m.ei && !(_hasBox && m === _act)){
           CTX.fillStyle = bg;
           CTX.fillRect(X(m.ei), padT, xx - X(m.ei), macdTop + macdH - padT);
         }
@@ -859,9 +988,15 @@ function draw(){
         CTX.fillStyle = col;
         CTX.beginPath(); CTX.arc(xx, yx, 4, 0, Math.PI * 2); CTX.fill();
         CTX.font = "bold 11px sans-serif"; CTX.textAlign = "center"; CTX.textBaseline = "top";
-        const row = CURROW.get(m.x.split(" · ")[0] + "|" + m.t) || null;
+        // 注意：m.x 是「每日精选 · 41分」这类文案，不是股票代码，必须用 VIEW.code 查行
+        const row = CURROW.get(VIEW.code + "|" + m.t) || null;
         const tag = m.xw + (row && row.ex != null ? ` ${row.ex > 0 ? "+" : ""}${row.ex.toFixed(2)}%` : "");
-        CTX.fillText(tag, Math.max(56, Math.min(W - 64, xx)), yx + 8);
+        // 有区间框时，出场文字放到价格面板顶部（底部要留给止损标签）
+        const ty = (_hasBox && m === _act) ? (padT + 4) : (yx + 8);
+        const tw = CTX.measureText(tag).width;
+        const tx = Math.max(padL + 2, Math.min(W - padR - tw - 2, xx - tw / 2));
+        CTX.fillStyle = "rgba(255,255,255,.88)"; CTX.fillRect(tx - 3, ty - 1, tw + 6, 14);
+        CTX.fillStyle = col; CTX.fillText(tag, tx + tw / 2, ty);
       }
     }
   });
@@ -911,9 +1046,20 @@ function zoomAnchor(){
 
 function fitSignal(){
   if (!VIEW.bars.length) return;
-  VIEW.span = Math.min(180, VIEW.bars.length);
-  const idx = VIEW.marks[VIEW.active] ? VIEW.marks[VIEW.active].i : VIEW.bars.length - 1;
-  VIEW.i0 = clampI0(idx - Math.round(VIEW.span * 0.62), VIEW.span, VIEW.bars.length);
+  const m = VIEW.marks[VIEW.active];
+  let span = Math.min(180, VIEW.bars.length);
+  let center = m ? m.i : VIEW.bars.length - 1;
+  let ratio = 0.62;
+  // 有止盈/止损区间框时，按持仓长度收窄视野，否则 1~2 天的交易只有几像素宽看不见
+  if (m && m.ei != null && m.ei >= 0){
+    const xi = (m.xi != null && m.xi >= 0) ? m.xi : m.ei;
+    const hold = Math.max(0, xi - m.ei);
+    span = Math.max(45, Math.min(180, hold * 6 + 40));
+    center = Math.round((m.ei + xi) / 2);
+    ratio = 0.5;
+  }
+  VIEW.span = Math.min(span, VIEW.bars.length);
+  VIEW.i0 = clampI0(center - Math.round(VIEW.span * ratio), VIEW.span, VIEW.bars.length);
   draw();
 }
 
@@ -964,22 +1110,45 @@ function gotoSig(k){
 }
 
 const BAR_CACHE = new Map(), BAR_PENDING = new Map();
-function loadSymbolScript(code){
-  if (BAR_CACHE.has(code)) return Promise.resolve(BAR_CACHE.get(code));
-  if (BAR_PENDING.has(code)) return BAR_PENDING.get(code);
-  const p = new Promise((resolve, reject) => {
+
+/* K 线来源优先走本地服务的按需接口（serve.py /api/bars）：直接读 csv.gz 现场切片，
+   不再依赖 4,903 个预生成的 data/bars/*.js（本机每写一个文件约 1.6s，那一步要 2 小时）。
+   接口不可用时（例如用 file:// 直接打开 html）退回静态 js。 */
+async function fetchBars(code){
+  const r = await fetch("api/bars?code=" + encodeURIComponent(code), {cache: "no-store"});
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const d = await r.json();
+  if (!d || d.k !== code || !d.bars || !d.bars.length) throw new Error("数据为空");
+  return d;
+}
+
+function loadStaticScript(code){
+  return new Promise((resolve, reject) => {
     const s = document.createElement("script");
     s.src = "data/bars/" + encodeURIComponent(code) + ".js";
     s.onload = () => {
       const d = window.__BARPAYLOAD;
       if (s.parentNode) s.parentNode.removeChild(s);
       if (!d || d.k !== code) return reject(new Error("数据不匹配：" + code));
-      BAR_CACHE.set(code, d); resolve(d);
+      resolve(d);
     };
     s.onerror = () => reject(new Error("找不到 data/bars/" + code + ".js"));
     document.head.appendChild(s);
   });
+}
+
+function loadSymbolScript(code){
+  if (BAR_CACHE.has(code)) return Promise.resolve(BAR_CACHE.get(code));
+  if (BAR_PENDING.has(code)) return BAR_PENDING.get(code);
+  const p = (async () => {
+    let d;
+    try { d = await fetchBars(code); }
+    catch(e){ d = await loadStaticScript(code); }
+    BAR_CACHE.set(code, d);
+    return d;
+  })();
   BAR_PENDING.set(code, p);
+  p.catch(() => {}).then(() => BAR_PENDING.delete(code));
   return p;
 }
 
@@ -1016,6 +1185,7 @@ function renderInfo(){
       <span>出场 <b class="${rec.exw === "止盈" ? "up" : (rec.exw === "止损" ? "down" : "")}">${rec.exw || "—"}</b></span>
       <span>出场日 <b>${rec.exdt || "—"}</b>${rec.exd ? `<span class="muted12">（第 ${rec.exd} 日）</span>` : ""}</span>
       <span>出场收益 <b class="${rec.ex > 0 ? "up" : (rec.ex < 0 ? "down" : "")}">${rec.ex != null ? (rec.ex > 0 ? "+" : "") + rec.ex + "%" : "—"}</b></span>
+      <span>盈亏比 <b>${(rec.tpx != null && rec.slx != null && rec.en > rec.slx) ? "1 : " + ((rec.tpx - rec.en) / (rec.en - rec.slx)).toFixed(1) : "—"}</b></span>
       <span>策略 <b>${rec.stg === "rebound" ? "弱市反弹" : "趋势"}</b></span>
     </div>` : ""}`;
 }
@@ -1553,7 +1723,11 @@ function useStrategy(mode){
   });
   render();
   try { renderCapital(); renderDist(); renderPathStats(); } catch(e){}
-  if (dates.length) loadChart(RAW[RAW.length-1].c, RAW[RAW.length-1].d);
+  // 深链 ?c=XXX&d=YYYY 只生效一次（daily/d1 的信号表是异步加载的，这里才是正确时机）
+  if (PENDING_LINK){
+    const {c, d} = PENDING_LINK; PENDING_LINK = null;
+    loadChart(c, d);
+  } else if (dates.length) loadChart(RAW[RAW.length-1].c, RAW[RAW.length-1].d);
 }
 
 
@@ -1760,7 +1934,16 @@ window.addEventListener("load", bindUpdateBtn);
     z.addEventListener("input", ()=>apply(+z.value));
   })();
   initTblOnly();
-  useStrategy("v3");          // 首次进入按 V3（路径A）渲染
+  // 首次进入默认 V3；支持 ?s=daily|k6|d1|k7 直接定位到某个策略（方便收藏/截图）
+  const _q = new URLSearchParams(location.search);
+  const _sm = (_q.get("s") || "").toLowerCase();
+  const _ok = ["v3", "k7", "k6", "d1", "daily"];
+  if (_ok.includes(_sm) && $("strategy")) $("strategy").value = _sm;
+  // 深链：?s=daily&c=XXX&d=2026-12-01 直接打开某只股票的某个信号
+  // （daily/d1 的信号表是异步加载的，PENDING_LINK 在 useStrategy 末尾消费）
+  const _qc = (_q.get("c") || "").trim().toUpperCase(), _qd = (_q.get("d") || "").trim();
+  if (_qc && _qd) PENDING_LINK = {c: _qc, d: _qd};
+  useStrategy(_ok.includes(_sm) ? _sm : "v3");
 })();
 </script>
 </body>
