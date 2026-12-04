@@ -19,6 +19,7 @@ from lib.indicators import build  # noqa: E402
 from lib.paths import mdirs  # noqa: E402
 
 RECENT = 40   # 最近多少个交易日
+WEAK_N = 0    # 弱市每天出几只；0 = 空仓。与 build_daily_model_dashboard.py 保持一致
 
 
 def fit(X, y, lr=0.15, l2=1e-4, iters=400):
@@ -126,7 +127,9 @@ def main():
         g = cand[cand["date"] == dt].sort_values("p", ascending=False)
         di = di_map.get(dt, 0)
         g = g[[di - last.get(c, -10 ** 9) > 5 for c in g["code"]]]   # 同票间隔 >5 个交易日
-        n = 1 if bool(g["weak"].iloc[0]) else 3
+        n = WEAK_N if bool(g["weak"].iloc[0]) else 3
+        if n <= 0:
+            continue
         take = g.head(n)
         for c in take["code"]:
             last[c] = di

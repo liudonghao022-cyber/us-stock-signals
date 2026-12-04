@@ -20,7 +20,13 @@ import path_stats  # noqa: E402
 from lib import engine  # noqa: E402
 from lib.paths import mdirs  # noqa: E402
 
-TP, SL, HOLD = 8.0, -15.0, 30
+TP, SL, HOLD = 6.0, -15.0, 30
+# 弱市每天出几只：0 = 空仓等。2026-12-04 实测（2010 后 10,153 条）：
+#   弱市不做 6% 止盈 → 年化 9.30% 回撤 -26.54% 胜率 70.3%
+#   弱市照做 6% 止盈 → 年化 8.32% 回撤 -36.48% 胜率 70.1%
+#   弱市信号均值 -0.08%、破 -15% 概率 30.1%，亏损年里弱市占比 31.2%（盈利年仅 3.1%）
+# 想恢复「每天都有信号」就把这里改成 1。
+WEAK_N = 0
 XMIN, XMAX, NBIN = -20.0, 20.0, 160
 
 
@@ -46,14 +52,16 @@ def main():
     print(f"交易日历 {len(cal)} 天，最新 {cal[-1] if cal else '—'}")
     picks = pd.read_csv(os.path.join(d.output, "每日精选_模型_信号.csv"), dtype={"code": str})
     picks["date"] = picks["date"].astype(str)
-    # 市场分档：强市前 3、弱市前 1（按模型概率）
+    # 市场分档：强市前 3、弱市按 WEAK_N（默认 0 = 空仓）
     ew = pd.read_csv(os.path.join(d.output, "市场状态.csv"), dtype={"date": str})
     ok = dict(zip(ew["date"], ew["ok"].astype(bool)))
     keep = []
     for dt, g in picks.groupby("date"):
-        n = 3 if ok.get(dt, False) else 1
+        n = 3 if ok.get(dt, False) else WEAK_N
+        if n <= 0:
+            continue
         keep.append(g.sort_values("p", ascending=False).head(n))
-    picks = pd.concat(keep).reset_index(drop=True)
+    picks = pd.concat(keep).reset_index(drop=True) if keep else picks.iloc[:0]
     # 实时信号并入（有数据就按已有天数算，不等待 30 天）
     live_path = os.path.join(d.output, "每日精选_最新.csv")
     if os.path.exists(live_path):
@@ -61,6 +69,8 @@ def main():
         lv["date"] = lv["date"].astype(str)
         lv = lv[~lv.set_index(["code", "date"]).index.isin(picks.set_index(["code", "date"]).index)]
         lv["weak"] = lv["weak"].astype(bool)
+        if WEAK_N <= 0:
+            lv = lv[~lv["weak"]]
         picks = pd.concat([picks, lv[["code", "date", "p"]]], ignore_index=True)
     print(f"分档 + 实时共 {len(picks)} 条（强 3 / 弱 1）")
     univ = pd.read_csv(d.universe, dtype=str).dropna(subset=["symbol"])
@@ -337,6 +347,15 @@ def main():
           f"成交 {n_taken} / 跳过 {n_skip}（{n_skip/max(n_taken+n_skip,1)*100:.1f}%）  "
           f"期末 ${eqc[-1]:,.0f}  年化 {cagr*100:.2f}%  回撤 {dd.min():.2f}%")
 
+    # 当前市场状态（弱市空仓时页面上会出现大段空白，必须显式说明）
+    _ew = ew.sort_values("date").iloc[-1]
+    _idx = float(_ew["index"]) if pd.notna(_ew["index"]) else None
+    _ma = float(_ew["ma200"]) if pd.notna(_ew["ma200"]) else None
+    regime = {"ok": bool(_ew["ok"]), "date": str(_ew["date"]),
+              "index": _idx, "ma200": _ma,
+              "gap": round((_idx / _ma - 1) * 100, 2) if (_idx and _ma) else None,
+              "weak_n": WEAK_N, "tp": TP, "sl": SL, "hold": HOLD}
+
     overall = {"n": len(paths), "days": len(cal), "months": act,
                "all_months": len(months), "unit": UNIT,
                "sizing": f"每笔等额 ${UNIT:,.0f}",
@@ -357,7 +376,8 @@ def main():
                "real_peak_used": round(float(usedc.max()), 0),
                "real_slots": slots, "real_pct": round(pct * 100, 2),
                "taken": n_taken, "skipped": n_skip,
-               "skip_rate": round(n_skip / max(n_taken + n_skip, 1) * 100, 1)}
+               "skip_rate": round(n_skip / max(n_taken + n_skip, 1) * 100, 1),
+               "regime": regime}
     with io.open(os.path.join(DD, "capital_daily.js"), "w", encoding="utf-8") as f:
         f.write("window.__CAPITAL_DAILY=")
         json.dump({"months": months, "overall": overall}, f, ensure_ascii=False, separators=(",", ":"))

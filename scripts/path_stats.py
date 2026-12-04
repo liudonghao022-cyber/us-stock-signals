@@ -23,7 +23,7 @@ from lib.paths import mdirs  # noqa: E402
 
 MAXD = 30
 QS = [10, 20, 30, 40, 50, 60, 70, 80, 90]
-TP_PCT = 8.0      # 清仓标准：涨 +8% 止盈
+TP_PCT = 6.0      # 清仓标准：涨 +6% 止盈（与 build_daily_model_dashboard.TP 保持一致）
 SL_PCT = -15.0    # 清仓标准：跌 -15% 止损
 
 

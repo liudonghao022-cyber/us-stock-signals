@@ -320,21 +320,21 @@
   </div>
 </section>
 
-<script src="data/build_info.js?v=20261204113138"></script>
-<script src="data/signals.js?v=20261204113138"></script>
-<script src="data/signals_k6.js?v=20261204113138"></script>
-<script src="data/pathstats.js?v=20261204113138"></script>
-<script src="data/pathstats_d1.js?v=20261204113138"></script>
-<script src="data/pathstats_daily.js?v=20261204113138"></script>
-<script src="data/dist.js?v=20261204113138"></script>
-<script src="data/dist_d1.js?v=20261204113138"></script>
-<script src="data/dist_daily.js?v=20261204113138"></script>
-<script src="data/capital.js?v=20261204113138"></script>
-<script src="data/capital_d1.js?v=20261204113138"></script>
-<script src="data/capital_daily.js?v=20261204113138"></script>
-<script src="data/capsim.js?v=20261204113138"></script>
-<script src="data/bench.js?v=20261204113138"></script>
-<script src="data/drawdown.js?v=20261204113138"></script>
+<script src="data/build_info.js?v=20261204120056"></script>
+<script src="data/signals.js?v=20261204120056"></script>
+<script src="data/signals_k6.js?v=20261204120056"></script>
+<script src="data/pathstats.js?v=20261204120056"></script>
+<script src="data/pathstats_d1.js?v=20261204120056"></script>
+<script src="data/pathstats_daily.js?v=20261204120056"></script>
+<script src="data/dist.js?v=20261204120056"></script>
+<script src="data/dist_d1.js?v=20261204120056"></script>
+<script src="data/dist_daily.js?v=20261204120056"></script>
+<script src="data/capital.js?v=20261204120056"></script>
+<script src="data/capital_d1.js?v=20261204120056"></script>
+<script src="data/capital_daily.js?v=20261204120056"></script>
+<script src="data/capsim.js?v=20261204120056"></script>
+<script src="data/bench.js?v=20261204120056"></script>
+<script src="data/drawdown.js?v=20261204120056"></script>
 <script>
 const HZ = {r0:"0日", r1:"1日", r2:"2日", r3:"3日", r4:"4日", r5:"5日", r6:"6日", r7:"7日", r8:"8日", r9:"9日", r10:"10日", r11:"11日", r12:"12日", r13:"13日", r14:"14日", r15:"15日", r16:"16日", r17:"17日", r18:"18日", r19:"19日", r20:"20日", r21:"21日", r22:"22日", r23:"23日", r24:"24日", r25:"25日", r26:"26日", r27:"27日", r28:"28日", r29:"29日", r30:"30日"};
 const PATS_V3 = ["红三兵","大阳线","看涨吞没","一阳穿多线"];   // 路径 A 的 K1~K4
@@ -1273,7 +1273,19 @@ function renderCapital(){
         <span style="color:#4b5563">成交 <b>${o.taken}</b> / 跳过 <b>${o.skipped}</b>（<b style="color:#b45309">${o.skip_rate}%</b> 因现金不足）</span>
       </div>
     </div>`;
-  $("capsum").innerHTML = realBox + `
+  const rgr = o.regime;
+  const fmtI = v => (v === null || v === undefined) ? "—" : Math.round(v).toLocaleString();
+  const regimeRow = !rgr ? "" : `
+      <div style="flex-basis:100%;margin-top:6px;padding-top:6px;border-top:1px dashed #bbf7d0;font-size:12.5px">
+        ${rgr.ok
+          ? `<b style="color:#166534">● 强市</b>　指数 ${fmtI(rgr.index)} / MA200 ${fmtI(rgr.ma200)}（<b class="up">+${rgr.gap}%</b>）
+             → 每天最多出 <b>3</b> 只`
+          : `<b style="color:#b45309">● 弱市 · 按规则空仓</b>　指数 ${fmtI(rgr.index)} / MA200 ${fmtI(rgr.ma200)}（<b class="down">${rgr.gap}%</b>）
+             → 不出信号。弱市信号历史胜率 62%、均值 −0.08%、破 −15% 概率 30%，
+               亏损年份里 31% 的信号来自弱市，所以这里主动停手`}
+        <span style="color:#6b7280">（${rgr.date}，止盈 ${rgr.tp}% / 止损 ${rgr.sl}% / 持 ${rgr.hold} 日）</span>
+      </div>`;
+  $("capsum").innerHTML = realBox + regimeRow + `
     <div><span class="k">月均在持本金（${unitTxt}）</span><b>${money(o.avg_month_capital_1 * u)}</b></div>
     <div><span class="k">月均盈亏</span><b class="${o.avg_month_pnl_1>0?'up':'down'}">${o.avg_month_pnl_1*u>=0?"+":""}${money(o.avg_month_pnl_1 * u)}</b></div>
     <div><span class="k">月均收益率</span>${pctv(o.avg_month_ret)}<span style="color:#6b7280;font-size:12px"> 年化 ${o.annual_ret}%（复利）/ ${o.simple_annual}%（简单）/ ${o.annual_irr}%（IRR）</span>${hasReal?'<span style="color:#b45309;font-size:12px"> ⚠ 无资金约束、不复利，仅供横向比策略</span>':''}</div>
