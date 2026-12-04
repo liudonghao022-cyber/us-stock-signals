@@ -36,6 +36,8 @@ STEPS = [
     ("重算早晨之星", ["scripts/run_k6_strategy.py"], 2400),
     # D1 的原始信号必须重算，否则 build_d1_dashboard 只是把旧 CSV 重新排版一遍。
     ("重算 D1 信号", ["scripts/run_d1_ma60.py"], 2400),
+    # D2 信号也必须重算：此前流水线漏了这一步，D2 一直停留在 12-04 的手动产物。
+    ("重算 D2 信号", ["scripts/build_d2_ma60_hug.py"], 2400),
     ("重算退出明细", ["scripts/path_stats.py"], 2400),
     ("重建 ML 数据集", ["scripts/build_ml_dataset.py"], 3600),
     # 形态特征依赖 daily_ml.npz 的样本序号，必须紧跟其后；每日精选据此剔除
@@ -48,6 +50,7 @@ STEPS = [
     ("弱市反弹信号", ["scripts/build_weak_rebound.py"], 2400),
     ("重建每日精选看板", ["scripts/build_daily_model_dashboard.py"], 1200),
     ("重建 D1 看板", ["scripts/build_d1_dashboard.py"], 2400),
+    ("重建 D2 看板", ["scripts/build_d2_dashboard.py"], 900),
     # 看板数据必须最后建：K 线窗口是按「全部策略的信号」算的，
     # 早于上面任何一步都会造成「表格里的日期在图上没有标记」。
     # K 线不再预生成文件（本机每写一个文件约 1.6s，4,903 只 = 2 小时），

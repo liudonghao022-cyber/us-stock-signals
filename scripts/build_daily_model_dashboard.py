@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""把「模型版每日精选」写进看板数据（+8%/-15%/30 日口径）。
+"""把「模型版每日精选」写进看板数据（4×ATR/2×ATR 动态出场，止盈 8% 硬顶，30 日口径）。
 
 输入 output/每日精选_模型_信号.csv（code/date/p，已是每天前 3、walk-forward 样本外）
 输出 每日精选_最终.csv、signals_daily.js、capital_daily.js、dist_daily.js、pathstats_daily.js
@@ -20,7 +20,7 @@ import path_stats  # noqa: E402
 from lib import engine  # noqa: E402
 from lib.paths import mdirs  # noqa: E402
 
-TP, SL, HOLD = 6.0, -15.0, 30
+TP, SL, HOLD = 8.0, -15.0, 30   # 仅用于规则对比与展示；撮合用下面的 ATR 动态参数
 # 出场改成 ATR 动态：止盈 = 4×ATR20，止损 = -2×ATR20（盈亏比 2:1）
 # 2026-12-04 实测（10,153 条，逐笔 + 资金模拟）：
 #   固定 6%/-15%      胜率 70.3%  均值 +0.751%  盈亏比 0.51  年化 9.30%  回撤 -26.54%
@@ -30,6 +30,7 @@ TP, SL, HOLD = 6.0, -15.0, 30
 # 2026-12-04 追加硬约束：单笔止盈上限 8%（用户定的口径，之前放到 30% 是错的，
 #   导致 98.7% 的信号止盈位在 8% 以上、中位 15.4%，一笔赚 12% 很常见）
 #   现在 TP = min(4×ATR, 8%)，下限 4%：只有 ATR<2% 的低波动票才会低于 8%
+#   加 8% 硬顶后的生产口径：每日精选合计 11,841 条，清仓胜率 51.88% / 均值 +0.6719%
 TP_ATR, TP_MIN, TP_MAX = 4.0, 4.0, 8.0
 SL_ATR, SL_MIN, SL_MAX = 2.0, 2.5, 12.0
 # 弱市每天出几只：0 = 空仓等。2026-12-04 起改为「弱市用反弹策略」（见 build_weak_rebound.py）
@@ -97,7 +98,7 @@ def main():
         if WEAK_N <= 0:
             lv = lv[~lv["weak"]]
         picks = pd.concat([picks, lv[["code", "date", "p"]]], ignore_index=True)
-    print(f"分档 + 实时共 {len(picks)} 条（强 3 / 弱 1）")
+    print(f"分档 + 实时共 {len(picks)} 条（强 3 / 弱 {WEAK_N}）")
     univ = pd.read_csv(d.universe, dtype=str).dropna(subset=["symbol"])
     names = dict(zip(univ["symbol"], univ["name"].fillna("")))
 

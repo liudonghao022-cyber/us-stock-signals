@@ -23,7 +23,7 @@ from lib.paths import mdirs  # noqa: E402
 
 MAXD = 30
 QS = [10, 20, 30, 40, 50, 60, 70, 80, 90]
-TP_PCT = 6.0      # 清仓标准：涨 +6% 止盈（与 build_daily_model_dashboard.TP 保持一致）
+TP_PCT = 8.0      # 清仓标准：+8% 止盈（与 信号退出明细.csv / V3 / D1 / D2 现有产物一致）
 SL_PCT = -15.0    # 清仓标准：跌 -15% 止损
 
 
@@ -186,7 +186,7 @@ def main():
     r, w, dy = simulate(paths, None, None)
     out.append(summarize("基线：持满 30 日", r, w, dy))
 
-    # ---------- 产品清仓标准：+5% 止盈 / -15% 止损 / 30 日到期 ----------
+    # ---------- 产品清仓标准：+8% 止盈 / -15% 止损 / 30 日到期 ----------
     tp_use = None if _a.tp < 0 else _a.tp
     sl_use = None if _a.sl == 0 else _a.sl
     _mv = str(_a.mcd).lower()

@@ -14,8 +14,9 @@ output/*.png
 output/*.json
 output/早晨之星/
 
-# 历史归档
-archive/
+# 历史归档（归档说明单独保留，便于追溯；其余可重建内容不入库）
+archive/*
+!archive/归档说明_20261204.md
 
 # 日志
 logs/

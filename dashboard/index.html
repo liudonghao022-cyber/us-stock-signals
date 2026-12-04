@@ -113,7 +113,7 @@
 <body>
 <header>
   <h1>美股 V3 精选 · 信号看板 <small id="sub"></small>
-      <a id="doclink" href="条件说明.html" style="float:right;font-size:13px;font-weight:400;color:#2563eb;text-decoration:none">筛选条件与公式（V3）→</a>
+      <a id="doclink" href="条件说明.html" style="float:right;font-size:13px;font-weight:400;color:#2563eb;text-decoration:none">选股条件总表 →</a>
   </h1>
     <div id="updInfoBar" style="font-size:13px;color:#6b7280;margin-top:6px">正在读取数据状态…</div>
 </header>
@@ -135,7 +135,7 @@
       <option value="k7">突破回踩 K7</option>
       <option value="k6">早晨之星（独立）</option>
         <option value="d1">MA60 突破回踩 D1</option>
-        <option value="daily">每日精选（每天 1~3 只）</option>
+        <option value="daily">每日精选（强市最多 3 只 · 含弱市反弹）</option>
         <option value="d2">D2 MA60缠绕（日均 4.4 条）</option>
     </select></div>
   <div class="f"><label>代码 / 名称</label>
@@ -162,7 +162,7 @@
       <span id="zoomVal" style="font-size:12px;color:#6b7280">100%</span></div></div>
   <div class="f"><label>退出规则</label>
     <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#374151;height:31px">
-      <input type="checkbox" id="stop15" checked style="width:auto"> <span id="stoplabel">按清仓标准（止盈 min(4×ATR, 8%) / 止损 2×ATR / 30日到期）；不勾=持满 30 日</span></label></div>
+      <input type="checkbox" id="stop15" checked style="width:auto"> <span id="stoplabel">按清仓标准（各策略出场规则不同，详见选股条件总表）；不勾=持满 30 日</span></label></div>
   <div class="f"><label>单笔股数（股/笔）</label>
     <input type="number" id="cap" value="1" min="1" step="1" style="width:94px"></div>
   <div class="f"><label>&nbsp;</label>
@@ -261,7 +261,7 @@
 <section class="legend card" id="simsec">
   <h3 id="simtitle">资金模拟（本金 $100,000，每笔 = 净值 × 1/槽位（V3 约 3.0%），现金不足跳过）
     <span style="font-weight:400;color:#6b7280;font-size:12px;margin-left:10px">
-      按次开盘入场 · 止盈 min(4×ATR, 8%) / 止损 2×ATR / 30日到期 · 逐日盯市</span></h3>
+      按次开盘入场 · 出场规则随策略切换（见选股条件总表）· 逐日盯市</span></h3>
   <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 10px;font-size:13px;color:#374151">
     <span>交易成本：</span>
     <select id="simFee" style="font-size:12px;padding:3px 6px">
@@ -340,7 +340,7 @@
     <dt>持仓收益(未清仓)</dt><dd>还没走完 N 日的信号，按<b>最新收盘价</b>算的浮动盈亏：<code>买入股数 × 建仓价 × 至今收益率</code>，后面标注已持有几个交易日</dd>
     <dt>总收益率</dt><dd><code>(清仓收益 + 持仓收益) ÷ 投入金额</code>：单笔口径，已清仓时与「清仓收益率」相同、未清仓时与「持仓收益率」相同，只看这一笔的金额，别当组合收益</dd>
     <dt>总分</dt><dd>趋势 35 + 动能 30 + 形态 25 + 量能 10，满分 100（只展示 ≥60 分的）</dd>
-    <dt>触发形态</dt><dd>当天命中的 K 线形态：大阳线 / 看涨吞没 / 红三兵 / 一阳穿多线 / 突破回踩，多个同时命中用 / 连接。精确公式见 <a href="条件说明.html">V3 条件与公式</a></dd>
+    <dt>触发形态</dt><dd>当天命中的 K 线形态：大阳线 / 看涨吞没 / 红三兵 / 一阳穿多线 / 突破回踩，多个同时命中用 / 连接。精确公式见 <a href="条件说明.html">选股条件总表</a></dd>
   </dl>
   <div class="fml">
     <b>统计栏口径</b><br>
@@ -353,9 +353,9 @@
   </div>
   <div class="fml" style="border-color:#fde68a;background:#fffbeb">
     <b>「51% 还是 60 多」——是两套策略、两套出场规则，不是同一个数变了</b><br>
-    · <b>D1 MA60 回踩</b>：+8% 止盈 / −15% 止损 / 30 日到期，清仓胜率 <b>60.1%</b>（49,548 条）。这个数字一直没变。<br>
-    · <b>每日精选（含弱市反弹）</b>：4×ATR 止盈 / 2×ATR 止损，清仓胜率 <b>51.9%</b>（11,841 条）。<br>
-    · 记忆里的 60 多，来自早期固定 <b>+8% / −15%</b> 规则（64.6%）。换成 4×ATR / 2×ATR 后，赢一次要涨更多、输一次只跌一半，胜率必然下降；换来的是盈亏比 0.67 → 1.68、单笔最差 −52.2% → −42.9%。<b>高胜率 ≠ 赚钱</b>，判断有没有正期望请看统计栏「保本胜率」。<br>
+    · <b>V3 / D1 / D2 / K7 / K6</b>：固定 <b>+8% 止盈 / −15% 止损 / 30 日到期</b>（K7/K6 用结构止损），D1 清仓胜率 <b>60.2%</b>（49,520 条）。<br>
+    · <b>每日精选（含弱市反弹）</b>：止盈 <b>min(4×ATR, 8%)</b> / 止损 <b>2×ATR</b> / 30 日（弱市反弹 10 日），清仓胜率 <b>51.9%</b>（11,841 条）。<br>
+    · 记忆里的 60 多是 <b>V3/D1 的固定 +8%/−15% 规则</b>，和每日精选不是同一策略；每日精选早期用 4×ATR 无上限（止盈中位 15.4%）时胜率 42%，2026-12-04 加 <b>8% 硬顶</b>后回到 51.9%。<b>高胜率 ≠ 赚钱</b>：0.5% 双边成本下 D1 年化转负（−0.53%），每日精选只剩 1.88%，见资金模拟面板。<br>
     · 统计栏的胜率/均值前已标注当前策略名：切到 D1 显示 60.1%，切到每日精选显示 51.9%。<br>
     · 「清仓赚 / 亏」与「清仓收益率」现在同源：都取实际出场收益（弱市反弹持满 <b>10 日</b>到期，其它策略 30 日），不会再出现「第10日 · 赚」却配一个 −18% 的清仓收益率。
   </div>
@@ -462,11 +462,21 @@ function trigOnly(p){
   return arr.length ? arr.join("/") : "—";
 }
 
+/* 出场规则不是全站统一：V3/D1/D2 固定 +8%/-15%，K7/K6 结构止损，
+   每日精选才是 ATR 动态（弱市反弹 10 日）。详见 选股条件总表.md 第 10 节。 */
+function EXIT_RULE(){
+  const m = ($("strategy") && $("strategy").value) || "v3";
+  if (m === "daily") return "止盈 min(4×ATR, 8%) / 止损 2×ATR / 30日（弱市反弹 10 日）";
+  if (m === "k6") return "止盈 +8% / 止损＝跌破星线最低价 / 30日";
+  if (m === "k7") return "止盈 +8% / 止损＝跌破箱体下沿 / 30日";
+  return "止盈 +8% / 止损 −15% / 30日";
+}
 function SL_LABEL(){
   const m = ($("strategy") && $("strategy").value) || "v3";
   if (m === "k6") return "止损＝跌破星线最低价";
   if (m === "k7") return "止损＝跌破箱体下沿";
-  return "止损 2×ATR";
+  if (m === "daily") return "止损 2×ATR";
+  return "止损 −15%";
 }
 function STOP_ON(){ const el=$("stop15"); return el ? !!el.checked : false; }
 
@@ -584,7 +594,7 @@ function renderStats(h,cap){
   const ctlOpen=open.length
     ?`<div><span class="k">未清仓浮动（按最新收盘）</span><b class="${openAvg>0?"up":"down"}">${sgn2(openAvg)}</b><span class="muted12">${open.length} 笔均值</span></div>`:"";
   const ctlExit=STOP_ON()
-    ?`<div><span class="k">清仓赚 / 亏</span><b class="up">${winCnt}</b> / <b class="down">${lossCnt}</b> 笔<span class="muted12">止盈 min(4×ATR, 8%) / ${SL_LABEL()} / 满 30 日</span></div>`:"";
+    ?`<div><span class="k">清仓赚 / 亏</span><b class="up">${winCnt}</b> / <b class="down">${lossCnt}</b> 笔<span class="muted12">${EXIT_RULE()}</span></div>`:"";
 
   $("stats").innerHTML=`
     <div><span class="k">命中信号</span><b>${n.toLocaleString()}</b> 条<span class="muted12">（已了结 ${done.length.toLocaleString()} / 未清仓 ${open.length.toLocaleString()}）</span></div>
@@ -1844,10 +1854,10 @@ function useStrategy(mode){
             : (mode === "d2") ? "条件说明.html#d2"
             : (mode === "k7") ? "条件说明.html#k7"
             : "条件说明.html";
-    dl.textContent = "筛选条件与公式 →";
+    dl.textContent = "选股条件总表 →";
   }
   const _sl = document.getElementById("stoplabel");
-  if (_sl) _sl.textContent = `按清仓标准（止盈 min(4×ATR, 8%) / ${SL_LABEL()} / 30日到期）；不勾=持满 30 日`;
+  if (_sl) _sl.textContent = `按清仓标准（${EXIT_RULE()}）；不勾=持满 30 日`;
   PAGE = 1; SEL = null;
   // 三个面板跟随顶部策略：选 D1 时面板也切到 D1 口径
   ["capStrat", "distStrat", "pathStrat"].forEach(id => {
