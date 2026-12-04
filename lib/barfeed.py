@@ -66,6 +66,8 @@ def _lbl(st, pat, score):
         return f"{pat} · {sc}分", sc
     if st == "daily":
         return f"每日精选 · {sc}分", sc
+    if st == "d2":
+        return f"D2缠绕 · {sc}分", sc
     return pat, sc
 
 
@@ -111,6 +113,14 @@ def build_marks_index(d):
         dl["st"] = dl["strat"].map(lambda x: "rebound" if x == "rebound" else "daily")
         dl["pattern"] = dl["st"].map(lambda x: "弱市反弹" if x == "rebound" else "每日精选")
         frames.append(dl[["code", "date", "entry_date", "pattern", "score", "name", "st"]])
+
+    p = os.path.join(d.output, "D2_MA60缠绕_信号.csv")
+    if os.path.exists(p):
+        d2 = pd.read_csv(p, dtype={"code": str})
+        d2["date"] = d2["date"].astype(str)
+        d2["entry_date"] = d2["entry_date"].astype(str)
+        frames.append(d2.assign(st="d2", pattern="D2缠绕", name=d2["code"])[
+            ["code", "date", "entry_date", "pattern", "score", "name", "st"]])
 
     if not frames:
         return {}
