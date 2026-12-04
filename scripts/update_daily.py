@@ -43,6 +43,9 @@ STEPS = [
     ("提取信号日K线形态", ["scripts/build_candle_feat.py"], 900),
     ("训练并选出每日精选", ["scripts/run_daily_model.py"], 1800),
     ("每日精选实时信号", ["scripts/predict_live.py"], 1800),
+    # 弱市反弹：指数 < MA200 时替代趋势策略（逆势短打，止损=信号日低点-0.3ATR）
+    # 必须在 build_daily_model_dashboard 之前跑，后者会把它的信号并进同一张表
+    ("弱市反弹信号", ["scripts/build_weak_rebound.py"], 2400),
     ("重建每日精选看板", ["scripts/build_daily_model_dashboard.py"], 1200),
     ("重建 D1 看板", ["scripts/build_d1_dashboard.py"], 2400),
     # 看板数据必须最后建：K 线窗口是按「全部策略的信号」算的，

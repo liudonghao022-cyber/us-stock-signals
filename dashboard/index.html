@@ -147,7 +147,7 @@
       <span id="zoomVal" style="font-size:12px;color:#6b7280">100%</span></div></div>
   <div class="f"><label>退出规则</label>
     <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#374151;height:31px">
-      <input type="checkbox" id="stop15" checked style="width:auto"> <span id="stoplabel">按清仓标准（+8% 止盈 / 止损（按策略）/ 30日到期）；不勾=持满 30 日</span></label></div>
+      <input type="checkbox" id="stop15" checked style="width:auto"> <span id="stoplabel">按清仓标准（止盈 4×ATR / 止损 2×ATR / 30日到期）；不勾=持满 30 日</span></label></div>
   <div class="f"><label>单笔股数（股/笔）</label>
     <input type="number" id="cap" value="1" min="1" step="1" style="width:94px"></div>
   <div class="f"><label>&nbsp;</label>
@@ -210,7 +210,8 @@
         <th data-k="flt">持仓收益(未清仓)</th>
         <th data-k="fltR">持仓收益率</th>
         <th data-k="totR">总收益率</th>
-        <th data-k="exw">退出</th>
+        <th data-k="tpsl">止盈 / 止损价</th>
+        <th data-k="exw">出场</th>
         <th data-k="s">总分</th>
         <th class="l" data-k="p">触发形态</th>
       </tr></thead>
@@ -245,7 +246,7 @@
 <section class="legend card" id="simsec">
   <h3 id="simtitle">资金模拟（本金 $100,000，每笔 = 净值 × 1/槽位（V3 约 3.0%），现金不足跳过）
     <span style="font-weight:400;color:#6b7280;font-size:12px;margin-left:10px">
-      按次开盘入场 · +10%止盈 / -15%止损 / 30日到期 · 逐日盯市</span></h3>
+      按次开盘入场 · 止盈 4×ATR / 止损 2×ATR / 30日到期 · 逐日盯市</span></h3>
   <div class="stats" id="simsum" style="padding:0 0 10px;background:transparent;border:0"></div>
   <canvas id="simcv" style="width:100%;height:380px;display:block"></canvas>
   <div style="font-size:13px;color:#4b5563;margin:12px 0 6px">三条提收益路径对比（V3 主策略，本金 10 万）</div>
@@ -320,21 +321,21 @@
   </div>
 </section>
 
-<script src="data/build_info.js?v=20261204120056"></script>
-<script src="data/signals.js?v=20261204120056"></script>
-<script src="data/signals_k6.js?v=20261204120056"></script>
-<script src="data/pathstats.js?v=20261204120056"></script>
-<script src="data/pathstats_d1.js?v=20261204120056"></script>
-<script src="data/pathstats_daily.js?v=20261204120056"></script>
-<script src="data/dist.js?v=20261204120056"></script>
-<script src="data/dist_d1.js?v=20261204120056"></script>
-<script src="data/dist_daily.js?v=20261204120056"></script>
-<script src="data/capital.js?v=20261204120056"></script>
-<script src="data/capital_d1.js?v=20261204120056"></script>
-<script src="data/capital_daily.js?v=20261204120056"></script>
-<script src="data/capsim.js?v=20261204120056"></script>
-<script src="data/bench.js?v=20261204120056"></script>
-<script src="data/drawdown.js?v=20261204120056"></script>
+<script src="data/build_info.js?v=20261204150719"></script>
+<script src="data/signals.js?v=20261204150719"></script>
+<script src="data/signals_k6.js?v=20261204150719"></script>
+<script src="data/pathstats.js?v=20261204150719"></script>
+<script src="data/pathstats_d1.js?v=20261204150719"></script>
+<script src="data/pathstats_daily.js?v=20261204150719"></script>
+<script src="data/dist.js?v=20261204150719"></script>
+<script src="data/dist_d1.js?v=20261204150719"></script>
+<script src="data/dist_daily.js?v=20261204150719"></script>
+<script src="data/capital.js?v=20261204150719"></script>
+<script src="data/capital_d1.js?v=20261204150719"></script>
+<script src="data/capital_daily.js?v=20261204150719"></script>
+<script src="data/capsim.js?v=20261204150719"></script>
+<script src="data/bench.js?v=20261204150719"></script>
+<script src="data/drawdown.js?v=20261204150719"></script>
 <script>
 const HZ = {r0:"0日", r1:"1日", r2:"2日", r3:"3日", r4:"4日", r5:"5日", r6:"6日", r7:"7日", r8:"8日", r9:"9日", r10:"10日", r11:"11日", r12:"12日", r13:"13日", r14:"14日", r15:"15日", r16:"16日", r17:"17日", r18:"18日", r19:"19日", r20:"20日", r21:"21日", r22:"22日", r23:"23日", r24:"24日", r25:"25日", r26:"26日", r27:"27日", r28:"28日", r29:"29日", r30:"30日"};
 const PATS_V3 = ["红三兵","大阳线","看涨吞没","一阳穿多线"];   // 路径 A 的 K1~K4
@@ -346,13 +347,16 @@ let RAW=[], ROWS=[], PAGE=1, SORT={k:"d",asc:false}, SEL=null;
 /* 当前策略下「每只股票有哪些信号日」的索引。K 线上的标记必须限定在这个集合内，
    否则会把别的策略/形态的信号点画在同一张图上，点它又找不到对应行。 */
 let CURIDX = new Map();
+let CURROW = new Map();   // code|date -> 该信号行（含出场日/止盈止损价），供图上高亮
 let CURMODE = "v3";   // 当前策略：v3 / k7 / k6 / d1 / daily（k7 与 v3 共用 st="v3" 的数据）
 function buildCurIdx(){
   CURIDX = new Map();
+  CURROW = new Map();
   for (const r of RAW){
     let s = CURIDX.get(r.c);
     if (!s) CURIDX.set(r.c, s = new Set());
     s.add(r.d);
+    CURROW.set(r.c + "|" + r.d, r);
   }
 }
 
@@ -421,7 +425,7 @@ function SL_LABEL(){
   const m = ($("strategy") && $("strategy").value) || "v3";
   if (m === "k6") return "止损＝跌破星线最低价";
   if (m === "k7") return "止损＝跌破箱体下沿";
-  return "止损 -15%";
+  return "止损 2×ATR";
 }
 function STOP_ON(){ const el=$("stop15"); return el ? !!el.checked : false; }
 
@@ -498,13 +502,13 @@ function renderStats(h,cap){
   const avgL=loss.length?loss.reduce((a,b)=>a+b,0)/loss.length:null;
   const be=(avgW!==null&&avgL!==null&&avgW-avgL>0)?(-avgL/(avgW-avgL)*100):null;
 
-  /* 中位数：止盈封顶时正好落在 +8%，要标注，否则会被当成典型收益 */
+  /* 中位数：止盈出场占比高时要标注，否则中位数会被止盈位吸住、被当成典型收益 */
   const sv=vals.slice().sort((a,b)=>a-b);
   const med=sv.length?(sv.length%2?sv[(sv.length-1)/2]:(sv[sv.length/2-1]+sv[sv.length/2])/2):null;
   const tpCnt=ROWS.filter(r=>r.exw==="止盈").length;
   const slCnt=ROWS.filter(r=>r.exw==="止损"||r.exw==="结构止损").length;
   const expCnt=ROWS.filter(r=>r.exw==="到期").length;
-  const capped=(med!==null&&Math.abs(med-8)<0.01&&vals.length>0&&tpCnt/vals.length>=0.35);
+  const capped=(vals.length>0&&tpCnt/vals.length>=0.35);
 
   const best=vals.length?Math.max(...vals):null, worst=vals.length?Math.min(...vals):null;
 
@@ -527,7 +531,7 @@ function renderStats(h,cap){
   const ctlOpen=open.length
     ?`<div><span class="k">未清仓浮动（按最新收盘）</span><b class="${openAvg>0?"up":"down"}">${sgn2(openAvg)}</b><span class="muted12">${open.length} 笔均值</span></div>`:"";
   const ctlExit=STOP_ON()
-    ?`<div><span class="k">止盈 +8% / ${SL_LABEL()}</span><b class="up">${tpCnt}</b> / <b class="down">${slCnt}</b> 笔<span class="muted12">到期 ${expCnt} 笔（${(ROWS.filter(r=>r.exw&&r.exw!=="到期").length/(n||1)*100).toFixed(1)}% 提前离场）</span></div>`:"";
+    ?`<div><span class="k">止盈 4×ATR / ${SL_LABEL()}</span><b class="up">${tpCnt}</b> / <b class="down">${slCnt}</b> 笔<span class="muted12">到期 ${expCnt} 笔（${(ROWS.filter(r=>r.exw&&r.exw!=="到期").length/(n||1)*100).toFixed(1)}% 提前离场）</span></div>`:"";
 
   $("stats").innerHTML=`
     <div><span class="k">命中信号</span><b>${n.toLocaleString()}</b> 条<span class="muted12">（已了结 ${done.length.toLocaleString()} / 未清仓 ${open.length.toLocaleString()}）</span></div>
@@ -584,7 +588,12 @@ function render(){
       <td>${r.flt===null?'<span class="na">—</span>':fmtAmt(r.flt)+holdTxt}</td>
       <td>${fmtPct(r.fltR)}</td>
       <td>${fmtPct(r.totR)}</td>
-      <td>${r.exw ? r.exw + " " + r.exd + "日" : "—"}</td>
+      <td class="tpsl">${(r.tpx!=null&&r.slx!=null)
+        ? `<span class="up" title="止盈价 ${fmtNum(r.tpx,3)}（${r.tpp>0?"+":""}${r.tpp}%）">${fmtNum(r.tpx,3)}</span>`
+          + `<span class="muted12"> / </span>`
+          + `<span class="down" title="止损价 ${fmtNum(r.slx,3)}（${r.slp}%）">${fmtNum(r.slx,3)}</span>`
+        : "—"}</td>
+      <td>${r.exw ? `<b>${r.exw}</b>${r.exdt?`<br><span class="muted12">${r.exdt}</span>`:""}${r.exd?`<span class="muted12"> · ${r.exd}日</span>`:""}` : "—"}</td>
       <td>${r.s == null ? "—" : r.s}</td><td class="l pat">${r.tp}</td></tr>`;
   }).join("") || `<tr><td colspan="20" class="empty">没有符合条件的信号</td></tr>`;
   $("pinfo").textContent=`共 ${ROWS.length.toLocaleString()} 条 · 第 ${PAGE}/${pages} 页`;
@@ -832,6 +841,28 @@ function draw(){
         CTX.beginPath(); CTX.moveTo(xe, padT); CTX.lineTo(xe, macdTop + macdH); CTX.stroke();
         CTX.setLineDash([]);
       }
+      // ---- 出场日：止盈红 / 止损绿 / 到期灰（A 股习惯：涨红跌绿）----
+      if (m.xi >= 0 && m.xi >= i0 && m.xi < i1){
+        const xx = X(m.xi), xb = bars[m.xi];
+        const col = m.xw === "止盈" ? "#dc2626" : (m.xw === "止损" ? "#16a34a" : "#6b7280");
+        const bg  = m.xw === "止盈" ? "rgba(220,38,38,.10)"
+                  : (m.xw === "止损" ? "rgba(22,163,74,.10)" : "rgba(107,114,128,.10)");
+        // 整段高亮带（入场 → 出场）
+        if (m.ei != null && m.ei >= i0 && m.ei < i1 && m.xi > m.ei){
+          CTX.fillStyle = bg;
+          CTX.fillRect(X(m.ei), padT, xx - X(m.ei), macdTop + macdH - padT);
+        }
+        CTX.strokeStyle = col; CTX.setLineDash([5, 3]);
+        CTX.beginPath(); CTX.moveTo(xx, padT); CTX.lineTo(xx, macdTop + macdH); CTX.stroke();
+        CTX.setLineDash([]);
+        const yx = Y(xb[4]);
+        CTX.fillStyle = col;
+        CTX.beginPath(); CTX.arc(xx, yx, 4, 0, Math.PI * 2); CTX.fill();
+        CTX.font = "bold 11px sans-serif"; CTX.textAlign = "center"; CTX.textBaseline = "top";
+        const row = CURROW.get(m.x.split(" · ")[0] + "|" + m.t) || null;
+        const tag = m.xw + (row && row.ex != null ? ` ${row.ex > 0 ? "+" : ""}${row.ex.toFixed(2)}%` : "");
+        CTX.fillText(tag, Math.max(56, Math.min(W - 64, xx)), yx + 8);
+      }
     }
   });
 
@@ -978,7 +1009,15 @@ function renderInfo(){
       <span>1日 <b>${amt(rec.r1)}</b></span>
       <span>5日 <b>${amt(rec.r5)}</b></span>
       <span>30日 <b>${amt(rec.r30)}</b></span>
-    </div>`;
+    </div>
+    ${(rec.tpx != null || rec.exw) ? `<div class="grid" style="margin-top:6px;border-top:1px dashed #e5e7eb;padding-top:6px">
+      <span>止盈价 <b class="up">${rec.tpx ?? "—"}</b>${rec.tpp != null ? `（${rec.tpp > 0 ? "+" : ""}${rec.tpp}%）` : ""}</span>
+      <span>止损价 <b class="down">${rec.slx ?? "—"}</b>${rec.slp != null ? `（${rec.slp}%）` : ""}</span>
+      <span>出场 <b class="${rec.exw === "止盈" ? "up" : (rec.exw === "止损" ? "down" : "")}">${rec.exw || "—"}</b></span>
+      <span>出场日 <b>${rec.exdt || "—"}</b>${rec.exd ? `<span class="muted12">（第 ${rec.exd} 日）</span>` : ""}</span>
+      <span>出场收益 <b class="${rec.ex > 0 ? "up" : (rec.ex < 0 ? "down" : "")}">${rec.ex != null ? (rec.ex > 0 ? "+" : "") + rec.ex + "%" : "—"}</b></span>
+      <span>策略 <b>${rec.stg === "rebound" ? "弱市反弹" : "趋势"}</b></span>
+    </div>` : ""}`;
 }
 
 async function loadChart(code, date){
@@ -996,13 +1035,18 @@ async function loadChart(code, date){
   calcIndicators(data.bars);
   const idxOf = t => data.bars.findIndex(b => b[0] === t);
   const cur = CURIDX.get(code);
-  const stWant = (CURMODE === "k6") ? "k6" : (CURMODE === "d1") ? "d1"
-              : (CURMODE === "daily") ? "daily" : "v3";
+  const stWant = (CURMODE === "k6") ? ["k6"] : (CURMODE === "d1") ? ["d1"]
+              : (CURMODE === "daily") ? ["daily", "rebound"] : ["v3"];
   VIEW.marks = (data.m || [])
-    .map(m => ({...m, i: idxOf(m.t), ei: idxOf(m.en)}))
+    .map(m => {
+      const row = CURROW.get(code + "|" + m.t);
+      return {...m, i: idxOf(m.t), ei: idxOf(m.en),
+              xi: row && row.exdt ? idxOf(row.exdt) : -1,
+              xw: row ? row.exw : null};
+    })
     .filter(m => {
       if (m.i < 0) return false;
-      if (m.st && m.st !== stWant) return false;   // 别的策略的标记不画
+      if (m.st && !stWant.includes(m.st)) return false;   // 别的策略的标记不画
       return !cur || cur.has(m.t);                 // 且必须在本策略信号表里
     })
     .sort((a, b) => a.i - b.i);
@@ -1500,7 +1544,7 @@ function useStrategy(mode){
     dl.textContent = "筛选条件与公式 →";
   }
   const _sl = document.getElementById("stoplabel");
-  if (_sl) _sl.textContent = `按清仓标准（+8% 止盈 / ${SL_LABEL()} / 30日到期）；不勾=持满 30 日`;
+  if (_sl) _sl.textContent = `按清仓标准（止盈 4×ATR / ${SL_LABEL()} / 30日到期）；不勾=持满 30 日`;
   PAGE = 1; SEL = null;
   // 三个面板跟随顶部策略：选 D1 时面板也切到 D1 口径
   ["capStrat", "distStrat", "pathStrat"].forEach(id => {

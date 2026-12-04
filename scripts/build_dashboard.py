@@ -154,10 +154,13 @@ def main():
         dl = pd.read_csv(dl_path, dtype={"code": str})
         dl["date"] = dl["date"].astype(str)
         dl["entry_date"] = dl["entry_date"].astype(str)
-        dl["pattern"] = "每日精选"
+        # 弱市反弹与趋势策略共用这张表，用 strat 区分（st 决定前端按哪个策略显示）
+        if "strat" not in dl.columns:
+            dl["strat"] = "daily"
+        dl["st"] = dl["strat"].map(lambda x: "rebound" if x == "rebound" else "daily")
+        dl["pattern"] = dl["st"].map(lambda x: "弱市反弹" if x == "rebound" else "每日精选")
         dl["pct"] = 0.0
         dl["vr"] = 0.0
-        dl["st"] = "daily"
         frames.append(dl[["code", "date", "entry_date", "pattern", "pct", "vr", "score", "name", "st"]])
     # 同一只票同一天可能同时命中多个策略/形态，这里按 (code,date,pattern) 去重，
     # 保留多条，前端再按当前策略挑一条；否则每日精选的标记会被 V3 同名日期吞掉。

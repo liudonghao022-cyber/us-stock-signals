@@ -21,11 +21,16 @@ from lib import engine  # noqa: E402
 from lib.paths import mdirs  # noqa: E402
 
 TP, SL, HOLD = 6.0, -15.0, 30
-# 弱市每天出几只：0 = 空仓等。2026-12-04 实测（2010 后 10,153 条）：
-#   弱市不做 6% 止盈 → 年化 9.30% 回撤 -26.54% 胜率 70.3%
-#   弱市照做 6% 止盈 → 年化 8.32% 回撤 -36.48% 胜率 70.1%
-#   弱市信号均值 -0.08%、破 -15% 概率 30.1%，亏损年里弱市占比 31.2%（盈利年仅 3.1%）
-# 想恢复「每天都有信号」就把这里改成 1。
+# 出场改成 ATR 动态：止盈 = 4×ATR20，止损 = -2×ATR20（盈亏比 2:1）
+# 2026-12-04 实测（10,153 条，逐笔 + 资金模拟）：
+#   固定 6%/-15%      胜率 70.3%  均值 +0.751%  盈亏比 0.51  年化 9.30%  回撤 -26.54%
+#   4ATR/2ATR         胜率 42.0%  均值 +0.922%  盈亏比 1.67  年化 9.38%  回撤 -21.74%
+#   12%/-6%（固定）   胜率 39.4%  均值 +0.620%  盈亏比 1.79  年化 8.78%  回撤 -16.76%
+# 选 4ATR/2ATR：年化持平、回撤少 4.8pp、盈亏比从 0.51 提到 1.67（亏损不再 3 倍于盈利）
+TP_ATR, TP_MIN, TP_MAX = 4.0, 4.0, 30.0
+SL_ATR, SL_MIN, SL_MAX = 2.0, 2.5, 12.0
+# 弱市每天出几只：0 = 空仓等。2026-12-04 起改为「弱市用反弹策略」（见 build_weak_rebound.py）
+# 弱市照做趋势策略：信号均值 -0.08%、破 -15% 概率 30.1%，亏损年里弱市占比 31.2%（盈利年仅 3.1%）
 WEAK_N = 0
 XMIN, XMAX, NBIN = -20.0, 20.0, 160
 
@@ -62,6 +67,23 @@ def main():
             continue
         keep.append(g.sort_values("p", ascending=False).head(n))
     picks = pd.concat(keep).reset_index(drop=True) if keep else picks.iloc[:0]
+    picks["strat"] = "daily"
+    # 弱市反弹：指数 < MA200 时改用逆势短打（scripts/build_weak_rebound.py）
+    # 与趋势策略完全独立的一套规则：深跌 + 止跌 K 线 + 大盘企稳，止损=信号日低点-0.3ATR
+    reb_path = os.path.join(d.output, "弱市反弹_信号.csv")
+    n_reb = 0
+    if os.path.exists(reb_path):
+        reb = pd.read_csv(reb_path, dtype={"code": str})
+        reb["date"] = reb["date"].astype(str)
+        weak_days = {dt for dt, v in ok.items() if not v}
+        reb = reb[reb["date"].isin(weak_days)].copy()
+        if len(reb):
+            reb["strat"] = "rebound"
+            reb["p"] = reb["score"]
+            reb = reb.rename(columns={"atr": "atrv", "dma200": "dmv"})
+            picks = pd.concat([picks, reb], ignore_index=True)
+            n_reb = len(reb)
+            print(f"弱市反弹并入 {n_reb} 条，覆盖 {reb['date'].nunique()} 天")
     # 实时信号并入（有数据就按已有天数算，不等待 30 天）
     live_path = os.path.join(d.output, "每日精选_最新.csv")
     if os.path.exists(live_path):
@@ -105,6 +127,9 @@ def main():
                    "entry_date": None, "close": round(float(rawC[i]), 2), "entry": None,
                    "score": round(float(r.p) * 100, 1), "rn": None, "hd": 0,
                    "exit_ret": None, "exit_day": None, "exit_way": "待入场",
+                   "exit_date": None, "tp_pct": None, "sl_pct": None,
+                   "tp_price": None, "sl_price": None,
+                   "strat": getattr(r, "strat", "daily"),
                    "pc": round(float(C[i] / C[i - 1] - 1) * 100, 2) if i > 0 else 0.0,
                    "at": round(float(atr20[i] / C[i] * 100), 2) if np.isfinite(atr20[i]) and C[i] > 0 else 0.0,
                    "dm": round(float(C[i] / ma60[i] - 1) * 100, 2) if np.isfinite(ma60[i]) and ma60[i] > 0 else 0.0,
@@ -113,6 +138,33 @@ def main():
                    "vr": round(float(V[i] / vma5[i]), 2) if np.isfinite(vma5[i]) and vma5[i] > 0 else 0.0}
             for h in HS:
                 rec[f"r{h}"] = None
+            # ---- 弱市反弹：出场已由 build_weak_rebound.py 按「信号日低点-0.3ATR」算好 ----
+            if getattr(r, "strat", "daily") == "rebound":
+                ed = str(r.entry_date)
+                j0 = idx.get(ed)
+                if j0 is None:
+                    continue
+                en = float(r.entry)
+                raw_en = en / ratio[j0] if ratio[j0] > 0 else en
+                rec.update({
+                    "entry_date": ed, "entry": round(raw_en, 3), "strat": "rebound",
+                    "tp": "弱市反弹", "hd": int(n - 1 - j0),
+                    "at": round(float(r.atrv), 2) if pd.notna(r.atrv) else 0.0,
+                    "dm": round(float(r.dmv), 2) if pd.notna(r.dmv) else 0.0,
+                    "tp_pct": round(float(r.tp_pct), 2), "sl_pct": round(float(r.sl_pct), 2),
+                    "tp_price": round(float(r.tp) / (ratio[j0] if ratio[j0] > 0 else 1), 3),
+                    "sl_price": round(float(r.sl) / (ratio[j0] if ratio[j0] > 0 else 1), 3),
+                    "exit_ret": round(float(r.exit_ret), 2), "exit_day": int(r.exit_day),
+                    "exit_way": str(r.exit_way), "exit_date": str(r.exit_date),
+                    "rn": round(float(C[j0] / en - 1) * 100, 2) if j0 < n else None,
+                })
+                for h in HS:
+                    if h <= n - 1 - j0:
+                        rec[f"r{h}"] = round(float(C[j0 + h] / en - 1) * 100, 2)
+                paths.append((code, r.date, round(raw_en, 3),
+                              round(float(r.exit_ret), 2), int(r.exit_day)))
+                rows.append(rec)
+                continue
             # 建仓日 = 信号日之后的「下一个交易日」（按市场交易日历，不是次日）
             nxt = None
             for x in cal:
@@ -141,23 +193,33 @@ def main():
                 if h <= avail:
                     rec[f"r{h}"] = round(float(C[j + h] / entry - 1) * 100, 2)
             rec["rn"] = round(float(C[-1] / entry - 1) * 100, 2)
-            ret, days, way = None, None, "持有中"
+            # ATR 动态出场：波动大的票给更宽的止损，波动小的收紧
+            _atr = float(atr20[i] / C[i] * 100) if np.isfinite(atr20[i]) and C[i] > 0 else 4.0
+            tp_pct = min(max(TP_ATR * _atr, TP_MIN), TP_MAX)
+            sl_pct = -min(max(SL_ATR * _atr, SL_MIN), SL_MAX)
+            rec["tp_pct"] = round(tp_pct, 2)
+            rec["sl_pct"] = round(sl_pct, 2)
+            rec["tp_price"] = round(float(entry * (1 + tp_pct / 100)), 3)
+            rec["sl_price"] = round(float(entry * (1 + sl_pct / 100)), 3)
+            ret, days, way, exdate = None, None, "持有中", None
             for m in range(j, min(j + HOLD, n)):
                 d_ = m - j + 1
-                if L[m] <= entry * (1 + SL / 100):
-                    ret = SL / 100 if O[m] >= entry * (1 + SL / 100) else O[m] / entry - 1
-                    days, way = d_, "止损"
+                if L[m] <= entry * (1 + sl_pct / 100):
+                    ret = sl_pct / 100 if O[m] >= entry * (1 + sl_pct / 100) else O[m] / entry - 1
+                    days, way, exdate = d_, "止损", str(dates[m])
                     break
-                if H[m] >= entry * (1 + TP / 100):
-                    ret = TP / 100 if O[m] <= entry * (1 + TP / 100) else O[m] / entry - 1
-                    days, way = d_, "止盈"
+                if H[m] >= entry * (1 + tp_pct / 100):
+                    ret = tp_pct / 100 if O[m] <= entry * (1 + tp_pct / 100) else O[m] / entry - 1
+                    days, way, exdate = d_, "止盈", str(dates[m])
                     break
             if ret is None and avail >= HOLD - 1:
                 ret, days, way = C[j + HOLD - 1] / entry - 1, HOLD, "到期"
+                exdate = str(dates[j + HOLD - 1])
             if ret is not None:
                 rec["exit_ret"] = round(ret * 100, 2)
                 rec["exit_day"] = int(days)
                 rec["exit_way"] = way
+                rec["exit_date"] = exdate
                 # 与写入 CSV 的值保持完全一致（round 过），否则本脚本的资金模拟
                 # 会和 capital_plan.py 读 CSV 算出来的结果差几百美元。
                 paths.append((code, r.date, round(float(rawO[j]), 3), round(ret * 100, 2), int(days)))
@@ -179,7 +241,11 @@ def main():
             **{f"r{h}": nn(getattr(r, f"r{h}", None)) for h in HS},
             "rn": nn(r.rn), "hd": int(r.hd),
             "ex": nn(r.exit_ret), "exd": nn(r.exit_day), "exw": r.exit_way,
-            "s": int(round(r.score)), "p": "每日精选", "pa": "每日精选",
+            "exdt": r.exit_date if isinstance(r.exit_date, str) else None,
+            "tpp": nn(r.tp_pct), "slp": nn(r.sl_pct),
+            "tpx": nn(r.tp_price), "slx": nn(r.sl_price),
+            "stg": getattr(r, "strat", "daily"),
+            "s": int(round(r.score)), "p": r.tp, "pa": r.tp,
             "pc": nn(r.pc), "vr": r.vr, "at": nn(r.at), "ad": 0,
             "dm": nn(r.dm), "g6": nn(r.g6), "tp": r.tp} for r in out.itertuples()]
     with io.open(os.path.join(DD, "signals_daily.js"), "w", encoding="utf-8") as f:

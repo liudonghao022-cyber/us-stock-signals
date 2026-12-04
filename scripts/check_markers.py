@@ -23,7 +23,7 @@ for code, dates in want.items():
     s = open(p, encoding="utf-8").read()
     j = json.loads(s[s.index("=")+1:].rstrip().rstrip(";"))
     k = j["k"]                       # 日期数组
-    got = {m["t"] for m in j.get("m", []) if m.get("st") == "daily"}
+    got = {m["t"] for m in j.get("m", []) if m.get("st") in ("daily", "rebound")}
     for dt in dates:
         if dt not in got:
             miss_list.append((code, dt, dt in k))
