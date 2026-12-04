@@ -170,7 +170,10 @@ class Handler(SimpleHTTPRequestHandler):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (ConnectionError, OSError):
+                pass      # 浏览器切走/刷新会主动断开，不是错误
             return
         if path == "/api/status":
             self._json(read_status())
