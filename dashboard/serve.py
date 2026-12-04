@@ -2,6 +2,7 @@
 """看板本地服务：python dashboard/serve.py
 
 - 静态文件服务（127.0.0.1）
+- GET  /api/bars?code=X  按需返回该股 K 线 + 信号标记（替代预生成的 data/bars/*.js）
 - POST /api/update  触发每日更新（后台线程跑 scripts/update_daily.py）
 - GET  /api/status  返回更新进度（读 output/更新状态.json）
 """
@@ -13,6 +14,7 @@ import socket
 import subprocess
 import sys
 import threading
+import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -23,9 +25,18 @@ MARK = "信号看板"
 DEFAULT_PORT = 8790
 STATUS = os.path.join(BASE, "output", "更新状态.json")
 UPDATE_SCRIPT = os.path.join(BASE, "scripts", "update_daily.py")
+BARS_DIR = os.path.join(BASE, "data", "bars")
+
+if BASE not in sys.path:
+    sys.path.insert(0, BASE)
 
 _lock = threading.Lock()
 _busy = {"on": False}
+# K 线按需缓存：code -> 已序列化 JSON bytes（本机写 4,903 个 js 要 2 小时，
+# 按需读一次 csv.gz 只要 ~20ms，缓存后重复点同一只股票是 0 成本）
+_BAR_CACHE = {}
+_BAR_INDEX = {"d": None}
+BAR_CACHE_MAX = 60
 
 
 def my_title():
@@ -67,6 +78,48 @@ def run_update():
                           f, ensure_ascii=False)
         except Exception:  # noqa: BLE001
             pass
+    finally:
+        reset_bars_cache()   # 更新后信号变了，旧 K 线/标记不能再用
+
+
+def reset_bars_cache():
+    with _lock:
+        _BAR_CACHE.clear()
+        _BAR_INDEX["d"] = None
+
+
+def _bar_index():
+    """{code: {"n","m"}}：全策略信号标记索引（首次请求时构建，约 2s，之后常驻）。"""
+    with _lock:
+        if _BAR_INDEX["d"] is not None:
+            return _BAR_INDEX["d"]
+    from lib import barfeed
+    from lib.paths import mdirs
+    idx = barfeed.build_marks_index(mdirs("美股", create=False))
+    with _lock:
+        _BAR_INDEX["d"] = idx
+    return idx
+
+
+def bars_json(code):
+    """返回 (json bytes, 状态)。命中缓存直接给字节，避免重复序列化。"""
+    with _lock:
+        hit = _BAR_CACHE.get(code)
+    if hit is not None:
+        return hit, 200
+    ent = _bar_index().get(code)
+    if not ent:
+        return json.dumps({"error": f"没有 {code} 的信号记录"}, ensure_ascii=False).encode("utf-8"), 404
+    from lib import barfeed
+    p = barfeed.payload(code, BARS_DIR, ent)
+    if p is None:
+        return json.dumps({"error": f"缺少 {code} 的行情文件"}, ensure_ascii=False).encode("utf-8"), 404
+    body = json.dumps(p, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    with _lock:
+        if len(_BAR_CACHE) >= BAR_CACHE_MAX:
+            _BAR_CACHE.clear()
+        _BAR_CACHE[code] = body
+    return body, 200
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -102,6 +155,23 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path = self.path.split("?")[0]
+        if path == "/api/bars":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            code = (q.get("code") or [""])[0].strip()
+            if not code:
+                self._json({"error": "缺少 code"}, 400)
+                return
+            try:
+                body, code_http = bars_json(code)
+            except Exception as e:  # noqa: BLE001
+                self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+                return
+            self.send_response(code_http)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if path == "/api/status":
             self._json(read_status())
             return

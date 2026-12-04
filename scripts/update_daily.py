@@ -50,7 +50,9 @@ STEPS = [
     ("重建 D1 看板", ["scripts/build_d1_dashboard.py"], 2400),
     # 看板数据必须最后建：K 线窗口是按「全部策略的信号」算的，
     # 早于上面任何一步都会造成「表格里的日期在图上没有标记」。
-    ("重建看板数据(信号+K线)", ["scripts/build_dashboard.py"], 900),
+    # K 线不再预生成文件（本机每写一个文件约 1.6s，4,903 只 = 2 小时），
+    # 改由 dashboard/serve.py 的 /api/bars 按需读 csv.gz，这一步只剩信号表 ~15s。
+    ("重建看板数据(信号表)", ["scripts/build_dashboard.py"], 600),
     ("补全持有期收益(0~30日)", ["scripts/enrich_signals.py"], 900),
     ("重算资金占用", ["scripts/capital_stats.py"], 900),
     ("重算资金与回撤", ["scripts/capital_plan.py"], 900),

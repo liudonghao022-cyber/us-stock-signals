@@ -7,46 +7,38 @@
 用法: python scripts/build_dashboard.py
 输出: dashboard/data/signals.js、dashboard/data/bars/<代码>.js
 """
-import gzip
 import io
 import json
 import os
 import re
-import shutil
 import sys
 import time
 
-import numpy as np
 import pandas as pd
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, BASE)
 from lib.paths import mdirs  # noqa: E402
+from lib import barfeed  # noqa: E402
 
-PAD = 120         # 最早/最晚信号前后各留多少根
 
-
-def load_bars(path):
-    with gzip.open(path, "rt", encoding="utf-8") as f:
-        df = pd.read_csv(io.StringIO(f.read()))
-    df = df.dropna(subset=["close"])
-    df = df[df["close"] > 0].sort_values("date").drop_duplicates("date", keep="last")
-    if "adjclose" not in df or df["adjclose"].isna().all():
-        df["adjclose"] = df["close"]
-    df["adjclose"] = df["adjclose"].fillna(df["close"])
-    f = (df["adjclose"] / df["close"]).replace([np.inf, -np.inf], np.nan).fillna(1.0)
-    return pd.DataFrame({
-        "date": df["date"].astype(str).values,
-        "o": (df["open"].astype(float) * f).values,
-        "h": (df["high"].astype(float) * f).values,
-        "l": (df["low"].astype(float) * f).values,
-        "c": df["adjclose"].astype(float).values,
-        "v": df["volume"].fillna(0).astype(float).values,
-    })
+def _build_one(args):
+    """子进程：读一只股票的 csv.gz -> 写一个 data/bars/<code>.js。"""
+    code, entry, bars_dir, dbars = args
+    p = barfeed.payload(code, bars_dir, entry)
+    if p is None:
+        return code, 0, "missing"
+    with open(os.path.join(dbars, code.replace("/", "_") + ".js"), "w", encoding="utf-8") as f:
+        f.write("window.__BARPAYLOAD=")
+        json.dump(p, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";")
+    return code, len(p["bars"]), "ok"
 
 
 def main():
-    SKIP_BARS = "--skip-bars" in sys.argv      # 只刷信号表/面板，不动 K 线文件
+    # K 线默认不预生成：看板走 serve.py 的 /api/bars 按需读（本机每写一个文件约 1.6s，
+    # 4,903 只 = 2 小时）。加 --bars 才重建静态兜底文件（file:// 打开时用）。
+    WRITE_BARS = "--bars" in sys.argv
     d = mdirs("美股", create=True)
     dash = os.path.join(d.base, "dashboard")
     dd = os.path.join(dash, "data")
@@ -130,93 +122,31 @@ def main():
             f.write(";")
         print(f"早晨之星 {len(k6_rows)} 条 -> data/signals_k6.js")
 
-    # ---------------- 每只股票一段 K 线（V3 + 早晨之星 + D1 取并集） ----------------
-    frames = [sig.assign(st="v3")[["code", "date", "entry_date", "pattern", "pct", "vr", "score", "name", "st"]]]
-    if k6_rows:
-        k6f = pd.DataFrame(k6_rows)
-        k6f = k6f.assign(entry_date=k6f["e"], pattern="早晨之星", pct=0.0, vr=0.0,
-                         score=0, name=k6f["n"], code=k6f["c"], date=k6f["d"], st="k6")
-        frames.append(k6f[["code", "date", "entry_date", "pattern", "pct", "vr", "score", "name", "st"]])
-    d1_path = os.path.join(d.output, "D1_MA60回踩_信号.csv")
-    if os.path.exists(d1_path):
-        d1 = pd.read_csv(d1_path, dtype={"code": str})
-        d1["date"] = d1["date"].astype(str)
-        d1["entry_date"] = d1["entry_date"].astype(str)
-        d1["name"] = d1["code"]
-        d1["pattern"] = "MA60回踩"
-        d1["pct"] = 0.0
-        d1["vr"] = 0.0
-        d1["score"] = 0
-        d1["st"] = "d1"
-        frames.append(d1[["code", "date", "entry_date", "pattern", "pct", "vr", "score", "name", "st"]])
-    dl_path = os.path.join(d.output, "每日精选_最终.csv")
-    if os.path.exists(dl_path):
-        dl = pd.read_csv(dl_path, dtype={"code": str})
-        dl["date"] = dl["date"].astype(str)
-        dl["entry_date"] = dl["entry_date"].astype(str)
-        # 弱市反弹与趋势策略共用这张表，用 strat 区分（st 决定前端按哪个策略显示）
-        if "strat" not in dl.columns:
-            dl["strat"] = "daily"
-        dl["st"] = dl["strat"].map(lambda x: "rebound" if x == "rebound" else "daily")
-        dl["pattern"] = dl["st"].map(lambda x: "弱市反弹" if x == "rebound" else "每日精选")
-        dl["pct"] = 0.0
-        dl["vr"] = 0.0
-        frames.append(dl[["code", "date", "entry_date", "pattern", "pct", "vr", "score", "name", "st"]])
-    # 同一只票同一天可能同时命中多个策略/形态，这里按 (code,date,pattern) 去重，
-    # 保留多条，前端再按当前策略挑一条；否则每日精选的标记会被 V3 同名日期吞掉。
-    allsig = pd.concat(frames, ignore_index=True).drop_duplicates(["code", "date", "pattern"])
+    # ---------------- 每只股票一段 K 线（V3 + 早晨之星 + D1 + 每日精选 取并集） ----------------
+    # 标记索引与窗口口径统一在 lib/barfeed.py，服务端 /api/bars 用的是同一份逻辑。
+    idx = barfeed.build_marks_index(d)
+    print(f"K 线标记索引 {len(idx)} 只股票")
 
     done, missing, total_bars = 0, 0, 0
-    for code, g in ([] if SKIP_BARS else allsig.groupby("code")):
-        fp = os.path.join(d.bars, code.replace("/", "_") + ".csv.gz")
-        if not os.path.exists(fp):
-            missing += 1
-            continue
-        try:
-            bars = load_bars(fp)
-        except Exception:  # noqa: BLE001
-            missing += 1
-            continue
-        pos = {x: i for i, x in enumerate(bars["date"].tolist())}
-        idxs = [pos[x] for x in g["date"] if x in pos]
-        if not idxs:
-            missing += 1
-            continue
-        lo = max(0, min(idxs) - PAD)
-        hi = min(len(bars), max(idxs) + PAD + 1)
-        sel = bars.iloc[lo:hi]
-        bl = [[x.date, round(x.o, 2), round(x.h, 2), round(x.l, 2), round(x.c, 2), int(x.v)]
-              for x in sel.itertuples()]
-        keep = {b[0] for b in bl}
-        marks = []
-        for rr in g.itertuples():
-            if rr.date not in keep:
-                continue
-            st = str(getattr(rr, "st", ""))
-            pat = str(rr.pattern)
-            sc = 0 if pd.isna(rr.score) else int(rr.score)
-            if st == "v3":
-                lbl = f"{pat} · {sc}分"
-            elif st == "daily":
-                lbl = f"每日精选 · {sc}分"
-            else:
-                lbl = pat            # 早晨之星 / MA60回踩：没有真实评分，不编造分数
-            marks.append({"t": rr.date, "x": lbl, "lbl": lbl, "st": st,
-                          "s": sc, "en": rr.entry_date})
-        marks.sort(key=lambda z: z["t"])
-        payload = {"k": code, "n": str(g["name"].iloc[0]), "bars": bl, "m": marks}
-        with open(os.path.join(dbars, code.replace("/", "_") + ".js"), "w", encoding="utf-8") as f:
-            f.write("window.__BARPAYLOAD=")
-            json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
-            f.write(";")
-        done += 1
-        total_bars += len(bl)
+    if WRITE_BARS and idx:
+        from concurrent.futures import ProcessPoolExecutor
+        jobs = [(code, ent, d.bars, dbars) for code, ent in idx.items()]
+        with ProcessPoolExecutor(max_workers=16) as ex:
+            for n, (code, nb, st) in enumerate(ex.map(_build_one, jobs, chunksize=8), 1):
+                if st == "ok":
+                    done += 1
+                    total_bars += nb
+                else:
+                    missing += 1
+                if n % 500 == 0:
+                    print(f"  K 线 {n}/{len(jobs)} …", flush=True)
 
     files = os.listdir(dbars)
     size = sum(os.path.getsize(os.path.join(dbars, x)) for x in files)
-    if SKIP_BARS:
-        done = len(files)
-        print(f"K 线文件已存在 {len(files)} 个（本次跳过重写，{size/1e6:.1f} MB）")
+    if not WRITE_BARS:
+        done = len(idx)
+        print(f"K 线改为按需供给（serve.py /api/bars），跳过预生成；"
+              f"静态兜底文件保留 {len(files)} 个（{size/1e6:.1f} MB，可能不是最新）")
     else:
         print(f"K 线文件 {len(files)} 个（股票 {done}，缺失 {missing}），"
               f"共 {total_bars:,} 根，{size/1e6:.1f} MB")
