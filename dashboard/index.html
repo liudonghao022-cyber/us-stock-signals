@@ -49,6 +49,16 @@
 #tbl.compact th[data-k^="r"]:not(.keep),#tbl.compact td[data-h]:not(.keep){display:none}
 #tbl.compact th:nth-child(5),#tbl.compact td:nth-child(5),#tbl.compact th:nth-child(7),#tbl.compact td:nth-child(7),#tbl.compact th:nth-child(8),#tbl.compact td:nth-child(8),#tbl.compact th:nth-child(40),#tbl.compact td:nth-child(40),#tbl.compact th:nth-child(42),#tbl.compact td:nth-child(42),#tbl.compact th:nth-child(43),#tbl.compact td:nth-child(43){display:none}
 #tbl .nm{display:inline-block;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
+/* 出场那一格：止盈红底 / 止损绿底 / 到期灰底，右上角小三角，右侧（出场之后）的格子淡化 */
+#tbl td.exc{position:relative;font-weight:700;background:#f1f3f7;
+            box-shadow:inset 0 0 0 1.5px #9aa3b2}
+#tbl td.exc.up{background:#fee2e2;box-shadow:inset 0 0 0 1.5px #dc2626}
+#tbl td.exc.down{background:#dcfce7;box-shadow:inset 0 0 0 1.5px #16a34a}
+#tbl td.exc::after{content:"";position:absolute;top:0;right:0;width:0;height:0;
+                   border-top:7px solid #9aa3b2;border-left:7px solid transparent}
+#tbl td.exc.up::after{border-top-color:#dc2626}
+#tbl td.exc.down::after{border-top-color:#16a34a}
+#tbl td.after,#tbl td.after .up,#tbl td.after .down{color:#c5cad4}
   table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
   th,td{padding:7px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid #f0f2f6}
   th{position:sticky;top:0;background:#fafbfd;font-weight:600;color:#4b5563;cursor:pointer;
@@ -303,6 +313,7 @@
     <dt>买入股数</dt><dd>每笔固定买几股，<b>默认 1 股</b>（页面顶部可改）。美股按股交易，1 手 = 100 股，手数 = 股数 ÷ 100</dd>
     <dt>投入金额</dt><dd><code>买入股数 × 建仓价</code>，这一笔实际投出去的钱</dd>
     <dt>1日 / 5日 / 15日 / 30日 %</dt><dd>从建仓价到「建仓日之后第 N 个交易日收盘」的涨跌幅（复权口径，含分红送股）</dd>
+    <dt>出场高亮格</dt><dd>持有期收益列里<b>带底色 + 右上角小三角</b>的那一格 = <b>出场当天的收盘价</b>（止盈红底、止损绿底、到期灰底），它右边的格子是出场之后的走势，已淡化。注意列号比「持仓第 N 日」小 1：<code>0日%</code> 是建仓日当天收盘，所以「持仓第 5 个交易日」止盈 → 高亮 <code>4日%</code></dd>
     <dt>清仓收益(N日)</dt><dd>这一笔<b>已了结</b>的盈亏：<code>买入股数 × 建仓价 × 收益率</code>。没满 N 日的信号显示 —，不计入合计</dd>
     <dt>清仓收益率</dt><dd><code>清仓收益 ÷ 投入金额</code>，已了结部分的收益率（等比例于 N 日涨跌幅）</dd>
     <dt>持仓收益(未清仓)</dt><dd>还没走完 N 日的信号，按<b>最新收盘价</b>算的浮动盈亏：<code>买入股数 × 建仓价 × 至今收益率</code>，后面标注已持有几个交易日</dd>
@@ -572,18 +583,23 @@ function render(){
   const slice=ROWS.slice((PAGE-1)*size, PAGE*size);
   $("tb").innerHTML = slice.map(r=>{
     const holdTxt = (r.amt===null && r.hd!=null) ? `<span class="hold">持${r.hd}日</span>` : "";
+    // 出场那一格：持仓第 N 个交易日 → 「N-1 日%」列（0 日% 是建仓日收盘），
+    // 这一格就是出场当天的收盘价，用底色+角标标出来，右边的格子（出场之后）淡化
+    const exH = (r.exd != null && r.exw !== "持有中") ? r.exd - 1 : null;
+    const exCls = exH == null ? "" : (r.exw === "止盈" ? "exc up" : (r.exw === "止损" ? "exc down" : "exc"));
+    const dcell = h => {
+      const isEx = h === exH, after = exH != null && h > exH;
+      const cls = isEx ? exCls : (after ? "after" : "");
+      const tip = isEx ? ` title="持仓第${r.exd}个交易日 ${r.exw}，出场 ${r.ex>0?"+":""}${r.ex}%（本格是出场当日收盘）"` : "";
+      return `<td data-h="${h}"${cls?` class="${cls}"`:""}${tip}>${fmtPct(r["r"+h])}</td>`;
+    };
     return `<tr data-c="${r.c}" data-d="${r.d}">
       <td class="l"><span class="nm" title="${(r.n||"").replace(/"/g,"")}">${r.n||""}</span></td><td class="l">${r.c}</td>
       <td>${r.d}</td><td>${r.e}</td>
       <td>${fmtNum(r.cl)}</td><td>${fmtNum(r.en,3)}</td>
       <td>${r.sh.toLocaleString()}</td>
       <td>${r.inv.toLocaleString()}</td>
-      <td data-h="0">${fmtPct(r.r0)}</td><td data-h="1">${fmtPct(r.r1)}</td><td data-h="2">${fmtPct(r.r2)}</td><td data-h="3">${fmtPct(r.r3)}</td><td data-h="4">${fmtPct(r.r4)}</td><td data-h="5">${fmtPct(r.r5)}</td>
-      <td data-h="6">${fmtPct(r.r6)}</td><td data-h="7">${fmtPct(r.r7)}</td><td data-h="8">${fmtPct(r.r8)}</td><td data-h="9">${fmtPct(r.r9)}</td><td data-h="10">${fmtPct(r.r10)}</td><td data-h="11">${fmtPct(r.r11)}</td>
-      <td data-h="12">${fmtPct(r.r12)}</td><td data-h="13">${fmtPct(r.r13)}</td><td data-h="14">${fmtPct(r.r14)}</td><td data-h="15">${fmtPct(r.r15)}</td><td data-h="16">${fmtPct(r.r16)}</td><td data-h="17">${fmtPct(r.r17)}</td>
-      <td data-h="18">${fmtPct(r.r18)}</td><td data-h="19">${fmtPct(r.r19)}</td><td data-h="20">${fmtPct(r.r20)}</td><td data-h="21">${fmtPct(r.r21)}</td><td data-h="22">${fmtPct(r.r22)}</td><td data-h="23">${fmtPct(r.r23)}</td>
-      <td data-h="24">${fmtPct(r.r24)}</td><td data-h="25">${fmtPct(r.r25)}</td><td data-h="26">${fmtPct(r.r26)}</td><td data-h="27">${fmtPct(r.r27)}</td><td data-h="28">${fmtPct(r.r28)}</td><td data-h="29">${fmtPct(r.r29)}</td>
-      <td data-h="30">${fmtPct(r.r30)}</td>
+      ${Array.from({length:31},(_,h)=>dcell(h)).join("")}
       <td>${fmtAmt(r.amt)}</td>
       <td>${fmtPct(r.amtR)}</td>
       <td>${r.flt===null?'<span class="na">—</span>':fmtAmt(r.flt)+holdTxt}</td>
@@ -594,7 +610,7 @@ function render(){
           + `<span class="muted12"> / </span>`
           + `<span class="down" title="止损价 ${fmtNum(r.slx,3)}（${r.slp}%）">${fmtNum(r.slx,3)}</span>`
         : "—"}</td>
-      <td>${r.exw ? `<b>${r.exw}</b>${r.exdt?`<br><span class="muted12">${r.exdt}</span>`:""}${r.exd?`<span class="muted12"> · ${r.exd}日</span>`:""}` : "—"}</td>
+      <td>${r.exw ? `<b class="${r.exw==="止盈"?"up":(r.exw==="止损"?"down":"")}">${r.exw}</b>${r.exdt?`<br><span class="muted12">${r.exdt}</span>`:""}${r.exd?`<span class="muted12"> · 第${r.exd}日</span>`:""}` : "—"}</td>
       <td>${r.s == null ? "—" : r.s}</td><td class="l pat">${r.tp}</td></tr>`;
   }).join("") || `<tr><td colspan="20" class="empty">没有符合条件的信号</td></tr>`;
   $("pinfo").textContent=`共 ${ROWS.length.toLocaleString()} 条 · 第 ${PAGE}/${pages} 页`;
