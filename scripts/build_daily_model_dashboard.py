@@ -38,9 +38,10 @@ TP, SL, HOLD = 8.0, -15.0, 30   # 仅用于规则对比与展示；撮合用下�
 #   加 8% 硬顶后的生产口径：每日精选合计 11,841 条，清仓胜率 51.88% / 均值 +0.6719%
 TP_ATR, TP_MIN, TP_MAX = 4.0, 4.0, 8.0
 SL_ATR, SL_MIN, SL_MAX = 2.0, 2.5, 12.0
-# 弱市每天出几只：0 = 空仓。反弹已拆成独立策略（build_rebound_dashboard.py），
-# 不再由本脚本的趋势通道代出。弱市照做趋势均值 -0.08%、破 -15% 概率 30.1%。
-WEAK_N = 3
+# 弱市每天出几只：与 run_daily_model.py / predict_live.py 共用同一常量，
+# 三处不再各写各的（2026-12-06 统一为 强8/弱3）。
+# 弱市不空仓是用户硬要求（领导要求必须给信号），所以只调配额、不设 0。
+from run_daily_model import TOP_N as DAILY_TOP, WEAK_N  # noqa: E402
 XMIN, XMAX, NBIN = -20.0, 20.0, 160
 
 
@@ -66,16 +67,16 @@ def main():
     print(f"交易日历 {len(cal)} 天，最新 {cal[-1] if cal else '—'}")
     picks = pd.read_csv(os.path.join(d.output, "每日精选_模型_信号.csv"), dtype={"code": str})
     picks["date"] = picks["date"].astype(str)
-    # 市场分档：2026-12-05 起强弱市同配额（强 3 / 弱 3），弱市不再空仓
+    # 市场分档：等权指数是否在 MA200 上方；缺日期按弱市（保守）
     ew = pd.read_csv(os.path.join(d.output, "市场状态.csv"), dtype={"date": str})
     ok = dict(zip(ew["date"], ew["ok"].astype(bool)))
-    # 每天几只：2026-12-05 起 3 → 8（用户定档）。实测见
-    # output/每日精选_数量档位对比.csv：3 只年化 6.56%/回撤 −52%；
-    # 8 只 5.66%/−31%，笔数 2.6 倍、单笔质量基本持平，换来回撤减半
-    DAILY_TOP = int(os.environ.get("DAILY_TOP", "8"))
+    # 每天几只：强市 DAILY_TOP / 弱市 WEAK_N（2026-12-06 起与回测、实时三处统一）。
+    # 模型信号 CSV 已在 run_daily_model.py 里按这个配额选好，这里再截一次是保险，
+    # 防止有人手动改 CSV 或用 --top 跑出超额的行。
     keep = []
     for dt, g in picks.groupby("date"):
-        keep.append(g.sort_values("p", ascending=False).head(DAILY_TOP))
+        cap = DAILY_TOP if ok.get(dt, False) else WEAK_N
+        keep.append(g.sort_values("p", ascending=False).head(cap))
     picks = pd.concat(keep).reset_index(drop=True) if keep else picks.iloc[:0]
     picks["strat"] = "daily"
     # 弱市反弹已拆成独立策略（scripts/build_rebound_dashboard.py），此处不再并入。
@@ -89,7 +90,7 @@ def main():
         if WEAK_N <= 0:
             lv = lv[~lv["weak"]]
         picks = pd.concat([picks, lv[["code", "date", "p"]]], ignore_index=True)
-    print(f"分档 + 实时共 {len(picks)} 条（每天上限 {DAILY_TOP}）")
+    print(f"分档 + 实时共 {len(picks)} 条（强市上限 {DAILY_TOP} / 弱市上限 {WEAK_N}）")
     univ = pd.read_csv(d.universe, dtype=str).dropna(subset=["symbol"])
     names = dict(zip(univ["symbol"], univ["name"].fillna("")))
 

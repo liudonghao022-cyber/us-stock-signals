@@ -19,6 +19,8 @@ logs/
 
 # 归档负载：只入库《归档说明》和小脚本，大文件/旧报告不入库
 archive/*/dashboard_data/
+# 行情原始 K 线备份（data/ 同性质，可重抓/可回滚，不入库）
+archive/*/bars_suspect_backup/
 archive/*/tmp/
 archive/*/output_research/
 archive/*/reports/

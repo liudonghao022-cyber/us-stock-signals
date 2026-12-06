@@ -224,10 +224,10 @@
       <option value="k7">突破回踩 K7</option>
       <option value="k6">早晨之星（独立）</option>
       <option value="d1">MA60 突破回踩 D1</option>
-      <option value="daily">每日精选（每天最多 8 只 · 仅趋势）</option>
+      <option value="daily">每日精选（强8/弱3 · 仅趋势）</option>
       <option value="rebound">弱市反弹（独立 · 2R/10日）</option>
       <option value="d2">D2 MA60缠绕（日均 4.4 条）</option>
-      <option value="combo">★ 高胜率组合（每日≤3只 · 净胜率 59.5%）</option>
+      <option value="combo">★ 高胜率组合（每日≤3只 · 净胜率 59.4%）</option>
     </select></div>
   <div class="f"><label>代码 / 名称</label>
     <input id="kw" placeholder="如 AAPL 或 Apple" style="width:158px"></div>
@@ -387,10 +387,10 @@
     ② <b>下方资金模拟 = 组合净值</b>：本金 $100,000，每笔 = 当时净值 × 1/槽位，逐日盯市、盈利再投入（复利），现金不足就跳过信号。它回答「账户整体赚了多少」，不是「平均每笔赚多少」。<br>
     ③ 所以不能用「+0.67% × 笔数」去对总收益率：一个是等权单笔均值，一个是加权复利，中间还有跳过、回撤和仓位占用。<br>
     ④ <b>历史回测、非实盘</b>：股票池是「今天还在交易」的票（幸存者偏差）、止盈止损按触发价成交（未计排队滑点）、次日高开 ≥1% 的单子被丢弃。零成本口径偏乐观，切到 0.3% / 0.5% 才是更接近实盘的量级。<br>
-    ⑤ <b>同一批「每日精选」信号，不同成本档差这么多</b>（同一套撮合，只改成本，2026-12-06 量能过滤后 30,134 条）：
-    <b>+168.1%</b>（零成本）→
-    <b>−5.7%</b>（0.3%）→
-    <b>−46.6%</b>（0.5%）；年化对应 +4.61% / −0.27% / −2.83%。
+    ⑤ <b>同一批「每日精选」信号，不同成本档差这么多</b>（同一套撮合，只改成本，2026-12-06 强8/弱3 口径 27,452 条）：
+    <b>+148.9%</b>（零成本）→
+    <b>−0.9%</b>（0.3%）→
+    <b>−54.2%</b>（0.5%）；年化对应 +4.25% / −0.04% / −3.50%。
     成本是<b>按笔全额扣</b>的，20 年上万笔会把复利吃掉一大半，所以「总收益」对成本档极其敏感——这不是策略变差，是扣费口径不同。<b>每日精选在 0.3% 成本下已转负</b>，是当前需要注意的点。
   </div>
   <div style="font-size:13px;color:#4b5563;margin:12px 0 6px">按策略资金模拟明细（本金 10 万，随成本档切换）</div>
@@ -469,10 +469,10 @@
   <div class="fml" style="border-color:#fde68a;background:#fffbeb">
     <b>「46% 还是 59%」——是不同策略、不同出场规则、不同成本口径，不是同一个数变了</b><br>
     · <b>8 个策略净胜率一览</b>（已了结信号、出场收益扣 0.3% 双边成本，2026-12-06 全量重算）：
-      高胜率组合 <b>59.5%</b>（15,612 条）· D2 <b>59.4%</b>（22,030）· D1 <b>58.7%</b>（49,490）· V3 <b>58.1%</b>（6,221）· K7 <b>56.1%</b>（1,045）· K6 <b>56.1%</b>（658）· 弱市反弹 <b>48.4%</b>（1,870）· 每日精选 <b>46.8%</b>（30,134）。<br>
+      高胜率组合 <b>59.4%</b>（15,602 条）· D2 <b>59.4%</b>（22,034）· D1 <b>58.6%</b>（49,499）· V3 <b>58.1%</b>（6,221）· K7 <b>56.1%</b>（1,045）· K6 <b>56.0%</b>（659）· 弱市反弹 <b>48.4%</b>（1,871）· 每日精选 <b>47.1%</b>（27,477）。<br>
     · <b>出场规则不同</b>：V3 / D1 / D2 固定 <b>+8% / −15% / 30 日</b>；K7 / K6 是 +8% / 结构止损（箱体下沿 / 星线低点）/ 30 日；每日精选是 <b>ATR 动态</b>（止盈 min(4×ATR,8%) / 止损 2×ATR / 30 日）；弱市反弹是 <b>2R（硬顶 +8%）/ 信号日低点−0.3ATR / 10 日</b>。<br>
-    · <b>每日精选 46.8% 是加了「量能确认」后的最新值</b>（2026-12-06：MACD 柱变好但量比 ≤1.1 的信号剔除，32,400→30,134 条，破 15% 风险 23.6%→19.7%）。旧文档里的 51%／52%／12,502 条均为加过滤前的历史口径，不再适用。<br>
-    · <b>胜率 ≠ 赚钱</b>：弱市反弹净胜率仅 48.4% 但每笔净均值 +0.777%；D1 净胜率 58.7% 每笔却只有 +0.317%。看策略值不值得做，要看<b>净均值</b>和资金模拟的年化，不能只看胜率。资金模拟 0.3% 成本下：D1 年化 +1.62%、每日精选 <b>−0.27%（已转负）</b>；0.5% 成本下 D1 −0.53%、每日精选 −2.83%。<br>
+    · <b>每日精选 47.1% 是「量能确认 + 强8/弱3」后的最新值</b>（2026-12-06：MACD 柱变好但量比 ≤1.1 的信号剔除；每天配额由「一律 8 只」改为<b>强市 8 只 / 弱市 3 只</b>，回测与实时统一，30,151→27,477 条）。实测两套口径：弱市也出 8 只为 46.79% / +0.067%，强8弱3 为 <b>47.01% / +0.109%</b>，后者两项都略优且弱市少出手 2,714 笔。旧文档里的 51%／52%／12,502 条均为加过滤前的历史口径，不再适用。<br>
+    · <b>胜率 ≠ 赚钱</b>：弱市反弹净胜率仅 48.4% 但每笔净均值 +0.774%；D1 净胜率 58.6% 每笔却只有 +0.315%。看策略值不值得做，要看<b>净均值</b>和资金模拟的年化，不能只看胜率。资金模拟 0.3% 成本下：D1 年化 +1.73%、每日精选 <b>−0.04%（已转负）</b>；0.5% 成本下 D1 −0.60%、每日精选 −3.50%。<br>
     · <b>顶部统计栏与表格已改为净口径</b>（默认扣 0.3% 双边成本），毛胜率仅作对照。切换顶部「交易成本」会同步刷新统计栏、表格和下方资金模拟。统计栏胜率/均值前都带当前策略名。<br>
     · <b>净胜率 vs 达标率</b>：达标率是模型训练标签（30 日内最高摸到 +8% 且没破 −15%，只看极值、不扣成本）；净胜率是按真实出场顺序、扣 0.3% 成本后赚钱的比例。两者口径不同，不能直接比高低。<br>
     · 「清仓赚 / 亏」与「清仓收益率」同源：都取实际出场收益（弱市反弹持满 <b>10 日</b>到期，其它策略 30 日）。<br>
@@ -480,32 +480,32 @@
   </div>
 </section>
 
-<script src="data/build_info.js?v=20261206035200"></script>
-<script src="data/signals.js?v=20261206035200"></script>
-<script src="data/signals_k6.js?v=20261206035200"></script>
-<script src="data/pathstats.js?v=20261206035200"></script>
-<script src="data/pathstats_d1.js?v=20261206035200"></script>
-<script src="data/pathstats_daily.js?v=20261206035200"></script>
-<script src="data/pathstats_rebound.js?v=20261206035200"></script>
-<script src="data/dist.js?v=20261206035200"></script>
-<script src="data/dist_d1.js?v=20261206035200"></script>
-<script src="data/dist_daily.js?v=20261206035200"></script>
-<script src="data/dist_rebound.js?v=20261206035200"></script>
-<script src="data/dist_k7.js?v=20261206035200"></script>
-<script src="data/dist_k6.js?v=20261206035200"></script>
-<script src="data/dist_d2.js?v=20261206035200"></script>
-<script src="data/dist_combo.js?v=20261206035200"></script>
-<script src="data/capital.js?v=20261206035200"></script>
-<script src="data/capital_d1.js?v=20261206035200"></script>
-<script src="data/capital_daily.js?v=20261206035200"></script>
-<script src="data/capital_rebound.js?v=20261206035200"></script>
-<script src="data/capital_k7.js?v=20261206035200"></script>
-<script src="data/capital_k6.js?v=20261206035200"></script>
-<script src="data/capital_d2.js?v=20261206035200"></script>
-<script src="data/capital_combo.js?v=20261206035200"></script>
-<script src="data/capsim.js?v=20261206035200"></script>
-<script src="data/bench.js?v=20261206035200"></script>
-<script src="data/drawdown.js?v=20261206035200"></script>
+<script src="data/build_info.js?v=20261206170420"></script>
+<script src="data/signals.js?v=20261206170420"></script>
+<script src="data/signals_k6.js?v=20261206170420"></script>
+<script src="data/pathstats.js?v=20261206170420"></script>
+<script src="data/pathstats_d1.js?v=20261206170420"></script>
+<script src="data/pathstats_daily.js?v=20261206170420"></script>
+<script src="data/pathstats_rebound.js?v=20261206170420"></script>
+<script src="data/dist.js?v=20261206170420"></script>
+<script src="data/dist_d1.js?v=20261206170420"></script>
+<script src="data/dist_daily.js?v=20261206170420"></script>
+<script src="data/dist_rebound.js?v=20261206170420"></script>
+<script src="data/dist_k7.js?v=20261206170420"></script>
+<script src="data/dist_k6.js?v=20261206170420"></script>
+<script src="data/dist_d2.js?v=20261206170420"></script>
+<script src="data/dist_combo.js?v=20261206170420"></script>
+<script src="data/capital.js?v=20261206170420"></script>
+<script src="data/capital_d1.js?v=20261206170420"></script>
+<script src="data/capital_daily.js?v=20261206170420"></script>
+<script src="data/capital_rebound.js?v=20261206170420"></script>
+<script src="data/capital_k7.js?v=20261206170420"></script>
+<script src="data/capital_k6.js?v=20261206170420"></script>
+<script src="data/capital_d2.js?v=20261206170420"></script>
+<script src="data/capital_combo.js?v=20261206170420"></script>
+<script src="data/capsim.js?v=20261206170420"></script>
+<script src="data/bench.js?v=20261206170420"></script>
+<script src="data/drawdown.js?v=20261206170420"></script>
 <script>
 const HZ = {r0:"0日", r1:"1日", r2:"2日", r3:"3日", r4:"4日", r5:"5日", r6:"6日", r7:"7日", r8:"8日", r9:"9日", r10:"10日", r11:"11日", r12:"12日", r13:"13日", r14:"14日", r15:"15日", r16:"16日", r17:"17日", r18:"18日", r19:"19日", r20:"20日", r21:"21日", r22:"22日", r23:"23日", r24:"24日", r25:"25日", r26:"26日", r27:"27日", r28:"28日", r29:"29日", r30:"30日"};
 const PATS_V3 = ["红三兵","大阳线","看涨吞没","一阳穿多线"];   // 路径 A 的 K1~K4
@@ -730,7 +730,7 @@ function renderStats(h,cap){
 
   const sgn=v=>`${v>0?"+":""}${v.toFixed(3)}%`;
   const sgn2=v=>`${v>0?"+":""}${v.toFixed(2)}%`;
-  /* 胜率/均值前显式带上当前策略名：D1 毛 60.1% / 净 58.7%，每日精选毛 47.1% / 净 46.8%，
+  /* 胜率/均值前显式带上当前策略名：D1 毛 60.1% / 净 58.6%，每日精选毛 47.3% / 净 47.1%，
      各策略出场规则不同，不标注就会被当成「同一个数怎么变了」。 */
   const STRAT_NAME = {v3:"V3 多头", k7:"突破回踩 K7", k6:"早晨之星",
                       d1:"D1 MA60回踩", daily:"每日精选", rebound:"弱市反弹", d2:"D2 MA60缠绕",

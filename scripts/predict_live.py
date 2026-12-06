@@ -2,7 +2,7 @@
 """用最新模型对「最近的交易日」直接出信号（不需要 30 天后标签）。
 
 - 训练：用 daily_ml.npz 里所有有标签的样本（2005 ~ 最近可标注日）
-- 预测：对最近 N 个交易日逐日打分，硬过滤同训练集，强市前 3 / 弱市前 1
+- 预测：对最近 N 个交易日逐日打分，硬过滤同训练集，强市前 8 / 弱市前 3
 输出: output/每日精选_最新.csv
 """
 import os
@@ -18,12 +18,11 @@ from lib import candle_filter, engine, hot_filter, profiles  # noqa: E402
 from lib.indicators import build  # noqa: E402
 from lib.paths import mdirs  # noqa: E402
 # 放量确认口径与回测共用同一常量，避免两处漂移（2026-12-06）
-from run_daily_model import VOL_VR_MIN  # noqa: E402
+from run_daily_model import VOL_VR_MIN, TOP_N, WEAK_N  # noqa: E402
 
 RECENT = 40   # 最近多少个交易日
-WEAK_N = 3    # 弱市每天出几只；2026-12-05 由 0 改为 3（用户要求取消弱市空仓）
-              # 注意：okmap 仍作为模型第 18 个特征使用，不能删，只能改配额。
-              # 与 build_daily_model_dashboard.py 保持一致
+# 强弱市配额与回测共用 run_daily_model 的 TOP_N / WEAK_N（2026-12-06 统一为 强8/弱3）。
+# 之前这里自己写 WEAK_N=3、回测却一律 8 只，两套口径对不上，已修正。
 
 
 def fit(X, y, lr=0.15, l2=1e-4, iters=400):
@@ -134,7 +133,7 @@ def main():
         g = cand[cand["date"] == dt].sort_values("p", ascending=False)
         di = di_map.get(dt, 0)
         g = g[[di - last.get(c, -10 ** 9) > 5 for c in g["code"]]]   # 同票间隔 >5 个交易日
-        n = WEAK_N if bool(g["weak"].iloc[0]) else 3
+        n = WEAK_N if bool(g["weak"].iloc[0]) else TOP_N
         if n <= 0:
             continue
         take = g.head(n)

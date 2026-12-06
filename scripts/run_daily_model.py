@@ -29,7 +29,22 @@ from lib import candle_filter, hot_filter  # noqa: E402
 
 SPLITS = [(2005, 2009, 2010, 2013), (2005, 2013, 2014, 2017),
           (2005, 2017, 2018, 2021), (2005, 2021, 2022, 2026)]
-TOP_N = 3
+TOP_N = 8
+# 2026-12-06 修正：文档（README / 选股条件总表）与 build_daily_model_dashboard.py
+# 的 DAILY_TOP 都是 8，但这里原来是 3，而 update_daily.py 调本脚本时不传 --top，
+# 于是「手动跑 --top 8」的结果会被下一次全量流水线悄悄改回每天 3 只
+# （2026-12-06 14:05 那次流水线就把 30,134 条打回 12,174 条）。
+# 统一改成 8，实时信号 predict_live.py 直接 import 这个常量，不再各写各的。
+#
+# 2026-12-06 二次修正（强弱市配额统一）：
+#   之前回测「不分强弱一律 8 只」，而实时 predict_live.py 是「强 8 / 弱 3」，
+#   两套口径不一致 —— 看板统计按弱市也出 8 只算，实盘弱市只出 3 只，对不上。
+#   实测（同一套 4×ATR/2×ATR 出场，扣 0.3%）：
+#     A 弱市也 8 只：30,072 条  净胜率 46.79%  净均值 +0.067%
+#     B 强8/弱3    ：27,358 条  净胜率 47.01%  净均值 +0.107%
+#   B 两项都略优，弱市少出手 2,714 笔。取 B。
+#   弱市不空仓是用户硬要求（领导要求必须给信号），所以只调配额、不设 0。
+WEAK_N = 3    # 弱市每天出几只；与 predict_live.py / build_daily_model_dashboard.py 共用
 COOL = 6      # 同一只票间隔至少 6 个交易日（= 连续 5 个交易日内最多 1 次）
 # 放量确认（2026-12-06）：MACD柱变好但量比不够 → 排除。
 # X[:,10] 是量比 vr=当日量/5日均量；X[:,20] 是「红柱且放大」。
@@ -60,6 +75,15 @@ def main():
     cal = sorted(pd.read_csv(os.path.join(OUT, "benchmark_forward.csv"),
                              dtype={"date": str}).query("horizon == 1")["date"].unique())
     years = np.array([int(cal[d][:4]) if 0 <= d < len(cal) else 0 for d in day])
+    # 市场状态（等权指数是否在 MA200 上方）：决定当天按强市还是弱市配额。
+    # 缺日期一律按弱市（保守），与 predict_live.py / lib.market_state.load_ok 一致。
+    _ms = os.path.join(OUT, "市场状态.csv")
+    okmap = {}
+    if os.path.exists(_ms):
+        _ew = pd.read_csv(_ms, dtype={"date": str})
+        okmap = dict(zip(_ew["date"], _ew["ok"].astype(bool)))
+    else:
+        print("！缺少 市场状态.csv，全部按弱市配额")
 
     prob = np.full(len(y), np.nan, dtype=np.float32)
     for tr0, tr1, te0, te1 in SPLITS:
@@ -103,12 +127,17 @@ def main():
     order = np.lexsort((-prob[idx0], day[idx0]))
     idx_sorted = idx0[order]
 
-    def pick(n_top):
+    def pick(n_top, n_weak=None):
+        """n_top = 强市每天上限；n_weak = 弱市每天上限（None 表示与强市相同）。
+        2026-12-06 起回测与实时统一为「强 8 / 弱 3」，不再一律 8 只。"""
+        if n_weak is None:
+            n_weak = n_top
         picked, cnt, last_day = [], {}, {}
         n_mcd = n_candle = n_hot = n_vol = 0
         for i in idx_sorted:
             d = day[i]
-            if cnt.get(d, 0) >= n_top:   # 当天已选满，后面的候选不再考虑
+            cap = n_top if okmap.get(cal[d], False) else n_weak
+            if cnt.get(d, 0) >= cap:    # 当天已选满，后面的候选不再考虑
                 continue
             if X[i, -1] < 0.5:          # MACD 能量柱走弱（红缩/转绿/绿放大）→ 过滤
                 n_mcd += 1
@@ -144,14 +173,15 @@ def main():
                     净均值8档=round(float(net8.mean()), 3))
 
     ap = argparse.ArgumentParser()
-    ap.add_argument("--top", type=int, default=TOP_N, help="每天最多几只")
+    ap.add_argument("--top", type=int, default=TOP_N, help="强市每天最多几只")
+    ap.add_argument("--weak", type=int, default=WEAK_N, help="弱市每天最多几只")
     ap.add_argument("--sweep", default="", help="横向比较，如 3,5,8,10,15（不落盘）")
     args = ap.parse_args()
 
     if args.sweep:
         rows = []
         for n in [int(x) for x in args.sweep.split(",") if x.strip()]:
-            pk, sk = pick(n)
+            pk, sk = pick(n, n)   # 档位对比时强弱同配额，隔离「配额」单一变量
             s = summarize(pk)
             s["每天上限"] = n
             s["跳过_MACD"] = sk[0]
@@ -167,7 +197,7 @@ def main():
                   encoding="utf-8-sig")
         return
 
-    picked, (n_mcd, n_candle, n_hot, n_vol) = pick(args.top)
+    picked, (n_mcd, n_candle, n_hot, n_vol) = pick(args.top, args.weak)
     codes_sel = codes[cidx[picked]]
     dates = np.array([cal[d] for d in day[picked]])
     out = pd.DataFrame({"code": codes_sel, "date": dates, "p": prob[picked].round(4),
@@ -176,18 +206,23 @@ def main():
                         "cand": (~bad_candle[picked]).astype(int),
                         "hot": (~bad_hot[picked]).astype(int),
                         "vol": (X[picked, VOL_COL] >= VOL_VR_MIN).astype(int)})
+    out["weak"] = [not okmap.get(dt, False) for dt in dates]
     out = out.sort_values(["date", "p"], ascending=[True, False])
     out["rank"] = out.groupby("date").cumcount() + 1
     out.to_csv(os.path.join(OUT, "每日精选_模型_信号.csv"), index=False, encoding="utf-8-sig")
 
     yy = y[picked]; hit = mg[picked] >= 8; brk = md[picked] < -15
-    print(f"样本外精选 {len(out)} 条（每天上限 {args.top}），覆盖 {out['date'].nunique()} 天，"
-          f"日均 {len(out)/out['date'].nunique():.2f}"
+    _w = out["weak"]
+    print(f"样本外精选 {len(out)} 条（强市上限 {args.top} / 弱市上限 {args.weak}），"
+          f"覆盖 {out['date'].nunique()} 天，日均 {len(out)/out['date'].nunique():.2f}"
           f"（跳过：MACD 走弱 {n_mcd}、形态 {n_candle}、过热 {n_hot}、量能不足 {n_vol}）")
+    print(f"  强市 {int((~_w).sum())} 条 / 弱市 {int(_w.sum())} 条")
     print(f"达标率 {(yy.mean()*100):.1f}%  摸8% {hit.mean()*100:.1f}%  破15% {brk.mean()*100:.1f}%")
     print(f"8%档 胜率 {(r8[picked]>0).mean()*100:.1f}%  均值 {r8[picked].mean():+.3f}%")
     print(f"2%档 胜率 {(r2[picked]>0).mean()*100:.1f}%  均值 {r2[picked].mean():+.3f}%")
     pd.DataFrame([{"笔数": len(out), "覆盖天数": int(out["date"].nunique()),
+                   "强市笔数": int((~_w).sum()), "弱市笔数": int(_w.sum()),
+                   "强市上限": args.top, "弱市上限": args.weak,
                    "日均": round(len(out) / out["date"].nunique(), 2),
                    "达标率%": round(yy.mean() * 100, 1), "摸8%": round(hit.mean() * 100, 1),
                    "破15%": round(brk.mean() * 100, 1),
