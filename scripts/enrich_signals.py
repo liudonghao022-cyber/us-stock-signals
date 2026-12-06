@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
-"""补全 D1 / K6 看板行的「当日涨幅、ATR20、距MA60、60日涨幅、触发形态」，与 V3 一致。"""
+"""补全看板行的「当日涨幅、ATR20、距MA60、60日涨幅、触发形态」与 r0~r30 持有期收益。
+
+2026-12-04：FILES 补上 signals_combo.js。此前高胜率组合里 D2 来源的
+14,116 条没有任何持仓路径（源 CSV 只有 exit_ret），表格 0日%~30日% 全空。
+"""
 import io
 import json
 import os
@@ -16,7 +20,8 @@ from lib.paths import mdirs  # noqa: E402
 
 HS = list(range(31))
 FILES = [("signals.js", "window.__SIGNALS="), ("signals_k6.js", "window.__SIGNALS_K6="),
-         ("signals_d1.js", "window.__SIGNALS_D1=")]
+         ("signals_d1.js", "window.__SIGNALS_D1="),
+         ("signals_combo.js", "window.__SIGNALS_COMBO=")]
 
 
 def main():

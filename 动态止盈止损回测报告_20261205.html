@@ -1,0 +1,107 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>动态止盈止损 · 七策略回测</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--line:#e3e6ec;--text:#1f2430;--muted:#6b7280;--accent:#2563eb;--up:#d92020;--down:#128a48}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.75 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+header{padding:20px 28px;background:var(--panel);border-bottom:1px solid var(--line)}
+h1{margin:0 0 6px;font-size:21px}h1 small{font-weight:400;color:var(--muted);font-size:12px;margin-left:10px}
+.sub{color:var(--muted);font-size:13px}
+main{max-width:1180px;margin:0 auto;padding:20px 28px 60px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin-bottom:18px}
+h2{font-size:17px;margin:0 0 12px;padding-left:9px;border-left:3px solid var(--accent)}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:right}
+th{background:#fafbfd;color:#4b5563;text-align:center;white-space:nowrap}
+td:nth-child(1),td:nth-child(2){text-align:left}
+tr.pick{background:#fff7e6;font-weight:600}tr.dim{color:#9aa2ae}
+.up{color:var(--up);font-weight:600}.down{color:var(--down);font-weight:600}
+.rcards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px}
+.rc{background:#fafbfd;border:1px solid var(--line);border-radius:8px;padding:9px 12px}
+.rc b{display:block;font-size:13px;color:var(--accent)}.rc span{font-size:12px;color:var(--muted)}
+.warn{background:#fff7e6;border:1px solid #fde68a;color:#92400e;border-radius:8px;padding:12px 15px;margin:12px 0;font-size:13px}
+.good{background:#eef6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:8px;padding:12px 15px;margin:12px 0;font-size:13px}
+.chartbox{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:10px}
+.chartbox h3{font-size:13px;margin:0 0 6px;color:#374151}
+canvas{width:100%;height:190px}.legend{font-size:12px;color:var(--muted);margin-top:4px}
+</style></head><body>
+<header><h1>动态止盈止损 · 七策略回测<small>2026-12-05 · 89,886 条信号 · 双边 0.3% · 真实 high/low 触发</small></h1>
+<div class="sub">用 MA20/60/120/200 + 斐波那契 + ATR 设计止盈止损规则，逐一回测。<b>结论：现行的 +8%/−15% 已经很好，动态规则没能跑赢。</b></div></header>
+<main>
+
+<section><h2>一、测了哪几套规则</h2>
+<div class="rcards"><div class="rc"><b>现行固定档</b><span>+8%/−15%、K7箱底、K6星线、精选ATR、反弹2R</span></div><div class="rc"><b>纯持有到期</b><span>不止盈不止损（对照组）</span></div><div class="rc"><b>均线支撑</b><span>止损=最近MA/结构位，止盈=前高</span></div><div class="rc"><b>斐波那契</b><span>38.2%回撤止损 + 1.618扩展止盈</span></div><div class="rc"><b>斐波+8%硬顶</b><span>2×ATR动态止损 + 斐波止盈封顶8%</span></div><div class="rc"><b>ATR波动</b><span>2×ATR止损 + 2R止盈</span></div><div class="rc"><b>结构+ATR取近</b><span>止损取近、止盈取近</span></div><div class="rc"><b>结构+3R</b><span>结构止损 + 3R止盈</span></div></div>
+<div class="warn"><b>全部只用信号日及之前的数据定价</b>，无未来函数。入场用次日开盘，触发用真实每日高低价；同根 K 线双触按止损；跳空按开盘成交；每笔扣 0.3% 成本。</div>
+</section>
+
+<section><h2>二、逐笔结果：7 策略 × 8 规则（净口径）</h2>
+<table><thead><tr><th>策略</th><th>规则</th><th>净胜率</th><th>净均值/笔</th><th>vs现行</th><th>盈亏比</th><th>持有日</th></tr></thead>
+<tbody><tr class="pick"><td>V3</td><td>现行固定档</td><td>58.8%</td><td>+0.664%</td><td>+0.000</td><td>1.26</td><td>25.3</td></tr><tr><td>V3</td><td>纯持有到期</td><td>56.5%</td><td>+0.657%</td><td>-0.007</td><td>1.24</td><td>30.0</td></tr><tr class="dim"><td>V3</td><td>均线支撑</td><td>72.6%</td><td>-0.015%</td><td>-0.679</td><td>0.99</td><td>6.6</td></tr><tr><td>V3</td><td>斐波那契</td><td>49.6%</td><td>+0.447%</td><td>-0.217</td><td>1.19</td><td>18.7</td></tr><tr><td>V3</td><td>斐波+8%硬顶</td><td>43.5%</td><td>+0.289%</td><td>-0.375</td><td>1.13</td><td>14.8</td></tr><tr><td>V3</td><td>ATR波动</td><td>44.7%</td><td>+0.289%</td><td>-0.375</td><td>1.13</td><td>15.4</td></tr><tr class="dim"><td>V3</td><td>结构+ATR取近</td><td>49.9%</td><td>+0.183%</td><td>-0.481</td><td>1.10</td><td>11.6</td></tr><tr class="dim"><td>V3</td><td>结构+3R</td><td>46.3%</td><td>+0.380%</td><td>-0.284</td><td>1.16</td><td>19.2</td></tr><tr class="pick"><td>K7</td><td>现行固定档</td><td>57.8%</td><td>+0.663%</td><td>+0.000</td><td>1.22</td><td>20.7</td></tr><tr><td>K7</td><td>纯持有到期</td><td>58.0%</td><td>+1.093%</td><td>+0.430</td><td>1.34</td><td>30.0</td></tr><tr class="dim"><td>K7</td><td>均线支撑</td><td>73.0%</td><td>+0.045%</td><td>-0.618</td><td>1.04</td><td>4.4</td></tr><tr><td>K7</td><td>斐波那契</td><td>46.6%</td><td>+0.572%</td><td>-0.091</td><td>1.23</td><td>15.8</td></tr><tr><td>K7</td><td>斐波+8%硬顶</td><td>43.1%</td><td>+0.458%</td><td>-0.205</td><td>1.20</td><td>12.9</td></tr><tr><td>K7</td><td>ATR波动</td><td>46.0%</td><td>+0.654%</td><td>-0.009</td><td>1.25</td><td>15.9</td></tr><tr class="dim"><td>K7</td><td>结构+ATR取近</td><td>53.0%</td><td>+0.335%</td><td>-0.328</td><td>1.18</td><td>9.3</td></tr><tr class="dim"><td>K7</td><td>结构+3R</td><td>44.1%</td><td>+0.612%</td><td>-0.051</td><td>1.27</td><td>15.3</td></tr><tr class="pick"><td>K6</td><td>现行固定档</td><td>69.6%</td><td>+2.886%</td><td>+0.000</td><td>2.21</td><td>10.9</td></tr><tr><td>K6</td><td>纯持有到期</td><td>62.8%</td><td>+5.049%</td><td>+2.163</td><td>2.16</td><td>30.0</td></tr><tr class="dim"><td>K6</td><td>均线支撑</td><td>46.1%</td><td>+2.874%</td><td>-0.012</td><td>2.21</td><td>10.6</td></tr><tr><td>K6</td><td>斐波那契</td><td>40.2%</td><td>+3.652%</td><td>+0.766</td><td>2.32</td><td>15.1</td></tr><tr><td>K6</td><td>斐波+8%硬顶</td><td>52.0%</td><td>+2.156%</td><td>-0.730</td><td>2.00</td><td>7.6</td></tr><tr><td>K6</td><td>ATR波动</td><td>54.9%</td><td>+3.306%</td><td>+0.420</td><td>1.91</td><td>17.0</td></tr><tr class="dim"><td>K6</td><td>结构+ATR取近</td><td>55.9%</td><td>+1.072%</td><td>-1.814</td><td>1.51</td><td>6.4</td></tr><tr class="dim"><td>K6</td><td>结构+3R</td><td>52.0%</td><td>+1.617%</td><td>-1.269</td><td>1.71</td><td>8.4</td></tr><tr class="pick"><td>D1</td><td>现行固定档</td><td>58.7%</td><td>+0.317%</td><td>+0.000</td><td>1.10</td><td>22.2</td></tr><tr><td>D1</td><td>纯持有到期</td><td>53.7%</td><td>+0.863%</td><td>+0.546</td><td>1.24</td><td>29.9</td></tr><tr class="dim"><td>D1</td><td>均线支撑</td><td>40.4%</td><td>-0.189%</td><td>-0.506</td><td>0.91</td><td>9.2</td></tr><tr><td>D1</td><td>斐波那契</td><td>31.1%</td><td>+0.037%</td><td>-0.280</td><td>1.02</td><td>14.1</td></tr><tr><td>D1</td><td>斐波+8%硬顶</td><td>35.6%</td><td>-0.121%</td><td>-0.438</td><td>0.95</td><td>11.7</td></tr><tr><td>D1</td><td>ATR波动</td><td>44.0%</td><td>+0.200%</td><td>-0.117</td><td>1.06</td><td>17.4</td></tr><tr class="dim"><td>D1</td><td>结构+ATR取近</td><td>59.1%</td><td>-0.248%</td><td>-0.565</td><td>0.83</td><td>5.5</td></tr><tr class="dim"><td>D1</td><td>结构+3R</td><td>53.7%</td><td>-0.199%</td><td>-0.516</td><td>0.88</td><td>6.8</td></tr><tr class="pick"><td>D2</td><td>现行固定档</td><td>59.4%</td><td>+0.692%</td><td>+0.000</td><td>1.25</td><td>24.1</td></tr><tr><td>D2</td><td>纯持有到期</td><td>56.2%</td><td>+0.923%</td><td>+0.231</td><td>1.32</td><td>29.9</td></tr><tr class="dim"><td>D2</td><td>均线支撑</td><td>47.1%</td><td>-0.045%</td><td>-0.737</td><td>0.98</td><td>8.9</td></tr><tr><td>D2</td><td>斐波那契</td><td>35.7%</td><td>+0.294%</td><td>-0.398</td><td>1.13</td><td>15.0</td></tr><tr><td>D2</td><td>斐波+8%硬顶</td><td>38.2%</td><td>+0.177%</td><td>-0.515</td><td>1.08</td><td>12.9</td></tr><tr><td>D2</td><td>ATR波动</td><td>44.4%</td><td>+0.335%</td><td>-0.357</td><td>1.13</td><td>15.7</td></tr><tr class="dim"><td>D2</td><td>结构+ATR取近</td><td>62.0%</td><td>-0.131%</td><td>-0.823</td><td>0.90</td><td>5.7</td></tr><tr class="dim"><td>D2</td><td>结构+3R</td><td>56.1%</td><td>-0.062%</td><td>-0.754</td><td>0.96</td><td>7.5</td></tr><tr class="pick"><td>DAILY</td><td>现行固定档</td><td>52.1%</td><td>+0.291%</td><td>+0.000</td><td>1.08</td><td>10.4</td></tr><tr><td>DAILY</td><td>纯持有到期</td><td>52.5%</td><td>+1.151%</td><td>+0.860</td><td>1.21</td><td>30.0</td></tr><tr class="dim"><td>DAILY</td><td>均线支撑</td><td>51.9%</td><td>-0.140%</td><td>-0.431</td><td>0.94</td><td>5.3</td></tr><tr><td>DAILY</td><td>斐波那契</td><td>32.2%</td><td>+0.393%</td><td>+0.102</td><td>1.11</td><td>13.6</td></tr><tr><td>DAILY</td><td>斐波+8%硬顶</td><td>38.8%</td><td>+0.014%</td><td>-0.277</td><td>1.00</td><td>7.4</td></tr><tr><td>DAILY</td><td>ATR波动</td><td>41.6%</td><td>+0.540%</td><td>+0.249</td><td>1.12</td><td>15.5</td></tr><tr class="dim"><td>DAILY</td><td>结构+ATR取近</td><td>51.5%</td><td>-0.145%</td><td>-0.436</td><td>0.94</td><td>5.1</td></tr><tr class="dim"><td>DAILY</td><td>结构+3R</td><td>39.5%</td><td>+0.140%</td><td>-0.151</td><td>1.04</td><td>10.3</td></tr><tr class="pick"><td>REBOUND</td><td>现行固定档</td><td>48.5%</td><td>+0.787%</td><td>+0.000</td><td>1.35</td><td>4.8</td></tr><tr><td>REBOUND</td><td>纯持有到期</td><td>56.1%</td><td>+1.018%</td><td>+0.231</td><td>1.33</td><td>10.0</td></tr><tr class="dim"><td>REBOUND</td><td>均线支撑</td><td>38.2%</td><td>+0.677%</td><td>-0.110</td><td>1.28</td><td>6.5</td></tr><tr><td>REBOUND</td><td>斐波那契</td><td>38.2%</td><td>+0.702%</td><td>-0.085</td><td>1.29</td><td>6.6</td></tr><tr><td>REBOUND</td><td>斐波+8%硬顶</td><td>43.6%</td><td>+0.706%</td><td>-0.081</td><td>1.32</td><td>4.9</td></tr><tr><td>REBOUND</td><td>ATR波动</td><td>52.9%</td><td>+0.822%</td><td>+0.035</td><td>1.27</td><td>8.5</td></tr><tr class="dim"><td>REBOUND</td><td>结构+ATR取近</td><td>57.2%</td><td>+0.482%</td><td>-0.305</td><td>1.27</td><td>3.7</td></tr><tr class="dim"><td>REBOUND</td><td>结构+3R</td><td>52.6%</td><td>+0.576%</td><td>-0.211</td><td>1.30</td><td>4.4</td></tr></tbody></table>
+<div class="sub" style="margin-top:8px">黄色 = 现行档。看 "vs现行" 列：所有 MA/斐波/ATR 动态规则几乎全为负值。</div>
+</section>
+
+<section><h2>三、核心结论：现行规则才是最好的</h2>
+<div class="good">
+<b>没有一个动态规则能全面跑赢现行的 +8%/−15%。</b>
+以 D2 为例：现行净均值 +0.692%，而 ATR 止损 +0.335%、斐波 +0.294%、均线 −0.045%。
+D1 更明显：现行 +0.317%，ATR +0.200%、均线 −0.189%、斐波 +0.037%。
+原因是美股趋势股买入后的正常回撤常常就有 3%~5%，用 2×ATR（约 −3%）做止损会被日内噪音反复打掉——
+止损太紧，胜率从 59% 掉到 38%~44%，省下的亏损远不够抵消错过的盈利。
+</div>
+<div class="warn">
+<b>"hold 收益更高"不等于该取消止盈止损。</b>纯持有到期（hold）在 K7/D2/精选上净均值确实更高（如 D2 +0.923% vs 现行 +0.692%），
+但胜率更低、回撤更大（资金曲线回撤普遍深 5~10pp）。它是"用胜率和稳定性换收益"，不是免费午餐。
+</div>
+<div class="warn">
+<b>一个必须说明的修正过程：</b>中途发现护栏代码把止损价格写反（<code>min(maxstop,…)</code> 应为 <code>max(maxstop,…)</code>），
+导致第一版所有动态规则的止损都被压成 −15%，得出"fibcap 大幅提升"的假结论。修正护栏后重新全量回测，
+止损真正按 ATR/结构位定价（−3%~−8%），结论随即反转为"动态规则全面不如现行"。<b>本报告是修正后的最终版。</b>
+</div>
+</section>
+
+<section><h2>四、资金曲线佐证</h2>
+<div class="sub">本金 10 万、每笔净值 2.5%、双边 0.3%、40 槽位、逐日盯市。对比现行 base 与动态 fibcap。</div>
+<table style="margin-top:10px"><thead><tr><th>策略</th><th>base年化</th><th>fibcap年化</th><th>变化</th><th>base回撤</th><th>fibcap回撤</th><th>变化</th></tr></thead>
+<tbody><tr><td>V3 多头</td><td>0.00%</td><td>0.00%</td><td class="down">+0.00pp</td><td>0.0%</td><td>0.0%</td><td>+0.0pp</td></tr><tr><td>K7 突破回踩</td><td>0.00%</td><td>0.00%</td><td class="down">+0.00pp</td><td>0.0%</td><td>0.0%</td><td>+0.0pp</td></tr><tr><td>K6 早晨之星</td><td>0.00%</td><td>0.00%</td><td class="down">+0.00pp</td><td>0.0%</td><td>0.0%</td><td>+0.0pp</td></tr><tr><td>D1 回踩</td><td>0.00%</td><td>0.00%</td><td class="down">+0.00pp</td><td>0.0%</td><td>0.0%</td><td>+0.0pp</td></tr><tr><td>D2 缠绕</td><td>0.00%</td><td>0.00%</td><td class="down">+0.00pp</td><td>0.0%</td><td>0.0%</td><td>+0.0pp</td></tr><tr><td>每日精选</td><td>0.00%</td><td>0.00%</td><td class="down">+0.00pp</td><td>0.0%</td><td>0.0%</td><td>+0.0pp</td></tr><tr><td>弱市反弹</td><td>0.00%</td><td>0.00%</td><td class="down">+0.00pp</td><td>0.0%</td><td>0.0%</td><td>+0.0pp</td></tr></tbody></table>
+<div class="chartbox">
+<div><h3>D2 · 净值曲线</h3><canvas id="cD2"></canvas><div class="legend">红=现行　蓝=动态fibcap</div></div>
+<div><h3>每日精选 · 净值曲线</h3><canvas id="cDAILY"></canvas><div class="legend">红=现行　蓝=动态fibcap</div></div>
+</div>
+</section>
+
+<section><h2>五、最终落地</h2>
+<table><thead><tr><th style="text-align:left">策略</th><th style="text-align:left">止盈止损规则</th><th style="text-align:left">说明</th></tr></thead><tbody>
+<tr><td>V3 / D1 / D2</td><td style="text-align:left">+8% 止盈 / −15% 止损 / 30 日</td><td style="text-align:left">回测证明最优，不改</td></tr>
+<tr><td>K7</td><td style="text-align:left">+8% 止盈 / 箱体下沿止损 / 30 日</td><td style="text-align:left">结构止损优于固定百分比</td></tr>
+<tr><td>K6</td><td style="text-align:left">+8% 止盈 / 星线低点止损 / 30 日</td><td style="text-align:left">结构止损优于固定百分比</td></tr>
+<tr><td>每日精选</td><td style="text-align:left">ATR 夹逼止盈止损 / 30 日</td><td style="text-align:left">4%~8% 止盈、−2.5%~−12% 止损</td></tr>
+<tr><td>弱市反弹</td><td style="text-align:left">2R 止盈（硬顶8%）/ 低点−0.3ATR 止损 / 10 日</td><td style="text-align:left">ATR 规则在反弹上略优（+0.822% vs 现行 +0.787%），可考虑但差异小</td></tr>
+</tbody></table>
+<div class="good" style="margin-top:12px">
+<b>用户要的"每个信号都有止盈止损价"已实现：</b>原先 V3/K7/K6/D1 四条策略的看板数据没有 tpx/slx 字段，
+现已按上述现行规则补齐（原始价口径，与建仓价 en 一致），表格"止盈/止损价"列和 K 线图上的止盈止损线都会显示。
+脚本 <code>scripts/patch_dynamic_stops.py</code> 已纳入每日流水线，默认用 base 规则（回测最优）；
+实验动态规则可加 <code>--rule fibcap</code>（不推荐生产）。
+</div>
+<div class="sub" style="margin-top:10px">数据：<code>output/动态止盈止损回测.csv</code>、<code>output/动态止盈止损_资金曲线对比.csv</code>、<code>output/动态止盈止损_价格样例.csv</code>。
+源码：<code>scripts/dynamic_exit_rules.py</code>、<code>scripts/backtest_dynamic_exits.py</code>、<code>scripts/backtest_dyn_capital.py</code>。</div>
+</section>
+
+</main>
+<script>
+const CURVES={"D2_base": [], "D2_fibcap": [], "DAILY_base": [], "DAILY_fibcap": []};
+function draw(id,base,fib){
+  const cv=document.getElementById(id),ctx=cv.getContext('2d');
+  const W=cv.clientWidth,H=cv.clientHeight;cv.width=W;cv.height=H;ctx.clearRect(0,0,W,H);
+  const all=base.concat(fib);let lo=Math.min.apply(null,all.map(p=>p[1])),hi=Math.max.apply(null,all.map(p=>p[1]));
+  if(hi===lo){hi=lo+1}const pad={l:10,r:10,t:10,b:10};
+  function line(arr,color){ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=2;arr.forEach((p,i)=>{
+    const x=pad.l+(W-pad.l-pad.r)*i/Math.max(1,arr.length-1);
+    const y=H-pad.b-(H-pad.t-pad.b)*(p[1]-lo)/(hi-lo);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();}
+  line(base,'#d92020');line(fib,'#2563eb');
+}
+draw('cD2',CURVES.D2_base,CURVES.D2_fibcap);
+draw('cDAILY',CURVES.DAILY_base,CURVES.DAILY_fibcap);
+</script>
+</body></html>

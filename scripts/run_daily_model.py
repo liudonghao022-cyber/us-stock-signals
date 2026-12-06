@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""用「路径质量」模型做每日精选：滚动训练（walk-forward），每天按概率取前 3。
+"""用「路径质量」模型做每日精选：滚动训练（walk-forward），每天按概率取前 N。
 
 训练/预测切分（全部为样本外预测）：
   训练 2005-2009 → 预测 2010-2013
@@ -8,7 +8,13 @@
   训练 2005-2021 → 预测 2022-2026
 
 输出 output/每日精选_模型_信号.csv（code/date/p）
+
+用法：
+  python scripts/run_daily_model.py             # 默认每天 3 只，写标准 CSV
+  python scripts/run_daily_model.py --top 8     # 每天 8 只
+  python scripts/run_daily_model.py --sweep     # 一次训练，3/5/8/10/15 档横向对比（不落盘）
 """
+import argparse
 import os
 import sys
 
@@ -25,6 +31,13 @@ SPLITS = [(2005, 2009, 2010, 2013), (2005, 2013, 2014, 2017),
           (2005, 2017, 2018, 2021), (2005, 2021, 2022, 2026)]
 TOP_N = 3
 COOL = 6      # 同一只票间隔至少 6 个交易日（= 连续 5 个交易日内最多 1 次）
+# 放量确认（2026-12-06）：MACD柱变好但量比不够 → 排除。
+# X[:,10] 是量比 vr=当日量/5日均量；X[:,20] 是「红柱且放大」。
+# 实测 top8 四档对比（output/每日精选_放量确认口径对比.csv）：
+#   基线 净均值8 +0.468/破15 23.56%；>1.1 净均值8 +0.462/破15 19.70%；
+#   >1.2 收益掉到 +0.405；>1.5 掉到 +0.308。取 >1.1：收益几乎不降、风险明显下降。
+VOL_VR_MIN = 1.1
+VOL_COL = 10  # 量比在特征向量里的列号（顺序见 build_ml_dataset.py 第114行）
 
 
 def fit(X, y, lr=0.15, l2=1e-4, iters=400):
@@ -85,40 +98,92 @@ def main():
     print(f"过热过滤：{hot_filter.label()}，候选里剔除 {int(bad_hot[valid].sum())} 条"
           f"（{bad_hot[valid].mean()*100:.1f}%）")
 
-    # 每天取前 3；同一只票 5 个交易日内只触发一次
-    idx = np.flatnonzero(valid)
-    order = np.lexsort((-prob[idx], day[idx]))
-    idx = idx[order]
-    picked, cnt, last_day = [], {}, {}
-    n_mcd = n_candle = n_hot = 0
-    for i in idx:
-        d = day[i]
-        if cnt.get(d, 0) >= TOP_N:   # 当天已选满，后面的候选不再考虑
-            continue
-        if X[i, -1] < 0.5:          # MACD 能量柱走弱（红缩/转绿/绿放大）→ 过滤
-            n_mcd += 1
-            continue
-        if bad_candle[i]:           # 跳空 / 小实体 / 十字星 → 不算信号
-            n_candle += 1
-            continue
-        if bad_hot[i]:              # 短期涨太多 / 离 MA60 太远 → 不追
-            n_hot += 1
-            continue
-        c = int(cidx[i])
-        if d - last_day.get(c, -10 ** 9) <= 5:
-            continue
-        cnt[d] = cnt.get(d, 0) + 1
-        last_day[c] = d
-        picked.append(i)
-    picked = np.array(picked)
+    # 每天取前 N；同一只票 5 个交易日内只触发一次
+    idx0 = np.flatnonzero(valid)
+    order = np.lexsort((-prob[idx0], day[idx0]))
+    idx_sorted = idx0[order]
+
+    def pick(n_top):
+        picked, cnt, last_day = [], {}, {}
+        n_mcd = n_candle = n_hot = n_vol = 0
+        for i in idx_sorted:
+            d = day[i]
+            if cnt.get(d, 0) >= n_top:   # 当天已选满，后面的候选不再考虑
+                continue
+            if X[i, -1] < 0.5:          # MACD 能量柱走弱（红缩/转绿/绿放大）→ 过滤
+                n_mcd += 1
+                continue
+            if bad_candle[i]:           # 跳空 / 小实体 / 十字星 → 不算信号
+                n_candle += 1
+                continue
+            if bad_hot[i]:              # 短期涨太多 / 离 MA60 太远 → 不追
+                n_hot += 1
+                continue
+            # 放量确认（2026-12-06）：MACD柱已变好(X[:,-1]>=0.5)，但量比不够 → 排除，
+            # 避免「柱变好却没量、假突破」；当天由后面排名更高的候选补上。
+            if X[i, VOL_COL] < VOL_VR_MIN:
+                n_vol += 1
+                continue
+            c = int(cidx[i])
+            if d - last_day.get(c, -10 ** 9) <= 5:
+                continue
+            cnt[d] = cnt.get(d, 0) + 1
+            last_day[c] = d
+            picked.append(i)
+        return np.array(picked), (n_mcd, n_candle, n_hot, n_vol)
+
+    def summarize(pk):
+        yy = y[pk]
+        net8 = r8[pk] - 0.3
+        return dict(笔数=len(pk), 覆盖天数=len({day[i] for i in pk}),
+                    日均=round(len(pk) / max(len({day[i] for i in pk}), 1), 2),
+                    达标率=round(yy.mean() * 100, 1),
+                    摸8=round((mg[pk] >= 8).mean() * 100, 1),
+                    破15=round((md[pk] < -15).mean() * 100, 1),
+                    净胜率8档=round((net8 > 0).mean() * 100, 1),
+                    净均值8档=round(float(net8.mean()), 3))
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--top", type=int, default=TOP_N, help="每天最多几只")
+    ap.add_argument("--sweep", default="", help="横向比较，如 3,5,8,10,15（不落盘）")
+    args = ap.parse_args()
+
+    if args.sweep:
+        rows = []
+        for n in [int(x) for x in args.sweep.split(",") if x.strip()]:
+            pk, sk = pick(n)
+            s = summarize(pk)
+            s["每天上限"] = n
+            s["跳过_MACD"] = sk[0]
+            s["跳过_形态"] = sk[1]
+            s["跳过_过热"] = sk[2]
+            s["跳过_量能"] = sk[3]
+            rows.append(s)
+        df = pd.DataFrame(rows)[["每天上限", "笔数", "覆盖天数", "日均", "达标率",
+                                 "摸8", "破15", "净胜率8档", "净均值8档",
+                                 "跳过_MACD", "跳过_形态", "跳过_过热", "跳过_量能"]]
+        print("\n" + df.to_string(index=False))
+        df.to_csv(os.path.join(OUT, "每日精选_数量档位对比.csv"), index=False,
+                  encoding="utf-8-sig")
+        return
+
+    picked, (n_mcd, n_candle, n_hot, n_vol) = pick(args.top)
     codes_sel = codes[cidx[picked]]
     dates = np.array([cal[d] for d in day[picked]])
-    out = pd.DataFrame({"code": codes_sel, "date": dates, "p": prob[picked].round(4)})
+    out = pd.DataFrame({"code": codes_sel, "date": dates, "p": prob[picked].round(4),
+                        # 条件快照（浮窗复核用，2026-12-05；vol 2026-12-06 新增）
+                        "mcd": (X[picked, -1] >= 0.5).astype(int),
+                        "cand": (~bad_candle[picked]).astype(int),
+                        "hot": (~bad_hot[picked]).astype(int),
+                        "vol": (X[picked, VOL_COL] >= VOL_VR_MIN).astype(int)})
+    out = out.sort_values(["date", "p"], ascending=[True, False])
+    out["rank"] = out.groupby("date").cumcount() + 1
     out.to_csv(os.path.join(OUT, "每日精选_模型_信号.csv"), index=False, encoding="utf-8-sig")
 
     yy = y[picked]; hit = mg[picked] >= 8; brk = md[picked] < -15
-    print(f"样本外精选 {len(out)} 条，覆盖 {out['date'].nunique()} 天，日均 {len(out)/out['date'].nunique():.2f}"
-          f"（跳过：MACD 走弱 {n_mcd}、形态 {n_candle}、过热 {n_hot}）")
+    print(f"样本外精选 {len(out)} 条（每天上限 {args.top}），覆盖 {out['date'].nunique()} 天，"
+          f"日均 {len(out)/out['date'].nunique():.2f}"
+          f"（跳过：MACD 走弱 {n_mcd}、形态 {n_candle}、过热 {n_hot}、量能不足 {n_vol}）")
     print(f"达标率 {(yy.mean()*100):.1f}%  摸8% {hit.mean()*100:.1f}%  破15% {brk.mean()*100:.1f}%")
     print(f"8%档 胜率 {(r8[picked]>0).mean()*100:.1f}%  均值 {r8[picked].mean():+.3f}%")
     print(f"2%档 胜率 {(r2[picked]>0).mean()*100:.1f}%  均值 {r2[picked].mean():+.3f}%")

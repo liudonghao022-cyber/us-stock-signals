@@ -149,8 +149,36 @@ def build(df, p):
     # ⑬ T 日涨幅下限（可选）
     _gain_min = float(getattr(p, "k6_min_gain", 0) or 0)
     _k13 = ((C / d["O"] - 1) >= _gain_min) if _gain_min > 0 else pd.Series(True, index=d.index)
-    _k6m = (_k1 & _k2 & _k3 & _k4 & _k5 & _k6 & _k7 & _k8
-            & _k9.fillna(False) & _k10.fillna(False) & _k11.fillna(False) & _k12 & _k13)
+    # 影线 / 低点：标准通道 或 低点替代通道（2026-12-06 用户要求）
+    #   标准通道   = 原 ⑤⑦⑩ 三条硬比例（前后不破低 / 星线下影≥2×实体 / 下影≥0.7×两边实体）
+    #   低点替代通道 = 只要中间星线最低价「严格低于」左右两根最低价，就承认这个早晨之星，
+    #                 不再拿「下影线要够长、两边低点要抬高 75%」去卡它。
+    #                 其余 ①②③④⑥⑧⑨⑪⑫⑬ 一律照旧全中，不额外放宽。
+    #   典型被捞回的形态：绿大阴 → 小星线探底（下影不够长 / 第三天带长下影） → 红大阳。
+    _core6 = (_k1 & _k2 & _k3 & _k4 & _k6 & _k8
+              & _k9.fillna(False) & _k10.fillna(False) & _k12 & _k13)
+    _k5f, _k7f, _k11f = _k5.fillna(False), _k7.fillna(False), _k11.fillna(False)
+    _std6 = _k5f & _k7f & _k11f
+    # 落盘各条判定值，供「放开前后 / 多档对比」离线筛子集，不用重跑全市场
+    d["K6_K5OK"] = _k5f
+    d["K6_K7OK"] = _k7f
+    d["K6_K10OK"] = _k11f
+    d["K6_STD"] = _std6
+    _eps = float(getattr(p, "k6_low_alt_eps", 0) or 0)
+    if _eps > 0:
+        _low_alt = ((l1 <= l2 * (1 - _eps)) & (l1 <= L * (1 - _eps))).fillna(False)
+    else:
+        _low_alt = ((l1 < l2) & (l1 < L)).fillna(False)
+    _mode = str(getattr(p, "k6_low_alt_mode", "full")).lower()
+    # keep5：⑤「前后不破低」仍要满足，只豁免 ⑦⑩ 两条下影线长度
+    # full ：⑤⑦⑩ 全部豁免，只留「星线最低价低于左右两根」
+    _alt_ok = (_k5f & _low_alt) if _mode == "keep5" else _low_alt
+    if getattr(p, "k6_low_alt", True):
+        _k6m = (_core6 & (_std6 | _alt_ok)).fillna(False)
+        d["K6_ALT"] = (_core6 & _alt_ok & ~_std6).fillna(False)
+    else:
+        _k6m = (_core6 & _std6).fillna(False)
+        d["K6_ALT"] = pd.Series(False, index=d.index)
 
     # ---------- K6D：4 根形态「阴 + 星 + 十字 + 阳」 ----------
     # 阴线 T-3、星线 T-2、十字线 T-1、阳线 T

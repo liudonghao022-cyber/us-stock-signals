@@ -3,7 +3,9 @@
 
 与「每日精选」（趋势策略，要求 C > MA60）完全独立的两套规则：
 
-  市场条件   指数 < MA200（弱市）且 指数当日跌幅 > -1%（不在暴跌当天接飞刀）
+  市场条件   弱势市场：等权指数 < MA200 **或** SPY < MA200（任一为弱即算）
+             且 等权指数当日跌幅 > -1%（不在暴跌当天接飞刀）
+             —— 2026-12-05 拆分：市场弱势 / 个股弱势 / 入场日过滤 三层独立
   个股条件   距 MA200 ≤ -15%（深跌）、20 日跌幅 ≤ -8%（超跌）
              当日收阳，且 长下影 ≥ 0.4 / 看涨吞没 / 收盘站回布林下轨
              量能确认：量比 ≥ 1.2，或 前一日缩量到 0.6 以下
@@ -47,8 +49,13 @@ def main():
     day_idx = {x: i for i, x in enumerate(cal)}
     ms = pd.read_csv(os.path.join(d.output, "市场状态.csv"), dtype={"date": str})
     ms["d1"] = (ms["index"] / ms["index"].shift(1) - 1) * 100
-    weak = dict(zip(ms["date"], ~ms["ok"].astype(bool)))
+    weak_ew = dict(zip(ms["date"], ~ms["ok"].astype(bool)))
     d1map = dict(zip(ms["date"], ms["d1"]))
+    # 市场层：等权 或 SPY 任一跌破 MA200 就算弱势市场
+    sp = pd.read_csv(os.path.join(d.output, "市场状态_spy.csv"), dtype={"date": str})
+    weak_spy = dict(zip(sp["date"], ~sp["ok"].astype(bool)))
+    weak = {dt: bool(weak_ew.get(dt, False) or weak_spy.get(dt, False))
+            for dt in set(weak_ew) | set(weak_spy)}
 
     univ = pd.read_csv(d.universe, dtype=str).dropna(subset=["symbol"])
     syms = sorted({s for s in univ["symbol"].astype(str) if os.path.exists(
@@ -89,7 +96,9 @@ def main():
         back_in = (C > bbl) & (C.shift(1) <= bbl.shift(1))
 
         dates = dd["date"].astype(str)
-        okm = pd.Series([weak.get(x, False) for x in dates], index=dd.index)
+        okew = pd.Series([weak_ew.get(x, False) for x in dates], index=dd.index)
+        okspy = pd.Series([weak_spy.get(x, False) for x in dates], index=dd.index)
+        okm = okew | okspy
         d1s = pd.Series([d1map.get(x, np.nan) for x in dates], index=dd.index)
         dma200 = C / ma200 - 1
         ok = ((dd["raw"] >= 5) & (dd["adv20"] >= 2e7) & (dd["bar_no"] >= 120)
@@ -166,6 +175,15 @@ def main():
                 exit_date=exit_date, exit_day=exit_day, exit_way=exit_way, exit_ret=exit_ret,
                 score=float(lower_sh.iloc[i] * 0.5 + min(vr.iloc[i], 3) / 3 * 0.3
                             + min(-r20a[i] / 0.3, 1) * 0.2),
+                # ── 条件快照（给看板浮窗复核用，2026-12-05 新增）──
+                mkt_ew=int(bool(okew.iloc[i])), mkt_spy=int(bool(okspy.iloc[i])),
+                idx_d1=float(d1s.iloc[i]) if np.isfinite(d1s.iloc[i]) else None,
+                px=float(dd["raw"].iloc[i]), adv20=float(dd["adv20"].iloc[i]),
+                bno=int(dd["bar_no"].iloc[i]), yang=int(bool(is_yang.iloc[i])),
+                lsh=float(lower_sh.iloc[i]), eng=int(bool(engulf.iloc[i])),
+                bkn=int(bool(back_in.iloc[i])), vr0=float(vr.iloc[i]),
+                vr1=float(vr.shift(1).iloc[i]) if np.isfinite(vr.shift(1).iloc[i]) else None,
+                pct=float(dd["pct"].iloc[i]) * 100,
             ))
         if k % 1000 == 0:
             print(f"  {k}/{len(syms)} 信号 {len(rows)} {time.time()-t0:.0f}s", flush=True)

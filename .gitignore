@@ -14,15 +14,21 @@ output/*.png
 output/*.json
 output/早晨之星/
 
-# 历史归档（归档说明单独保留，便于追溯；其余可重建内容不入库）
-archive/*
-!archive/归档说明_20261204.md
-
 # 日志
 logs/
 
+# 归档负载：只入库《归档说明》和小脚本，大文件/旧报告不入库
+archive/*/dashboard_data/
+archive/*/tmp/
+archive/*/output_research/
+archive/*/reports/
+
+# 本地会话记忆与配置（不上传）
+.workbuddy/
+
 # 临时调试
 _joby_check.json
+_verify_k6.png
 scripts/_*.py
 
 # Python

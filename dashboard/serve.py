@@ -6,6 +6,8 @@
 - POST /api/update  触发每日更新（后台线程跑 scripts/update_daily.py）
 - GET  /api/status  返回更新进度（读 output/更新状态.json）
 """
+import csv
+import gzip
 import io
 import json
 import os
@@ -37,6 +39,99 @@ _busy = {"on": False}
 _BAR_CACHE = {}
 _BAR_INDEX = {"d": None}
 BAR_CACHE_MAX = 60
+BARS_PAD = 120   # K 线窗口：最早/最晚信号日前后各留多少根（与 lib/barfeed.PAD 一致）
+
+# 看板信号数据源 = 左侧表格的数据源。索引直接用它们构建，
+# 保证「左侧表格里有的每一行，右侧 K 线索引必然有」（含反弹独立、高胜率组合）。
+SIG_JS = [
+    ("signals.js", "__SIGNALS"),
+    ("signals_k6.js", "__SIGNALS_K6"),
+    ("signals_d1.js", "__SIGNALS_D1"),
+    ("signals_d2.js", "__SIGNALS_D2"),
+    ("signals_daily.js", "__SIGNALS_DAILY"),
+    ("signals_rebound.js", "__SIGNALS_REBOUND"),
+    ("signals_combo.js", "__SIGNALS_COMBO"),
+]
+
+
+def _read_js_array(path):
+    s = io.open(path, encoding="utf-8").read()
+    return json.loads(s[s.index("=") + 1:s.rindex(";")])
+
+
+def _build_bar_index():
+    """{code: {"n": 名称, "m": [标记...]}}，覆盖看板全部 8 个策略。纯标准库，无 pandas。"""
+    idx = {}
+    for fn, _ in SIG_JS:
+        p = os.path.join(ROOT, "data", fn)
+        if not os.path.exists(p):
+            continue
+        try:
+            arr = _read_js_array(p)
+        except Exception:  # noqa: BLE001
+            continue
+        for r in arr:
+            code = str(r.get("c") or "").strip()
+            d = str(r.get("d") or "").strip()
+            if not code or not d:
+                continue
+            ent = idx.setdefault(code, {"n": str(r.get("n") or ""), "m": {}})
+            if not ent["n"] and r.get("n"):
+                ent["n"] = str(r["n"])
+            lbl = str(r.get("tp") or "信号")
+            if r.get("s") not in (None, ""):
+                lbl += " · %s分" % r["s"]
+            # 用 date 作键去重：同一天多条信号只需一个标记来定窗口，
+            # 图上的实际标记由前端从当前策略 RAW 重建（见 index.html loadChart）。
+            ent["m"][d] = {
+                "t": d, "x": lbl, "lbl": lbl,
+                "st": "rebound" if r.get("st") == "rebound" else "trend",
+                "s": r.get("s") or 0, "en": str(r.get("e") or ""),
+            }
+    return {c: {"n": v["n"] or c, "m": sorted(v["m"].values(), key=lambda z: z["t"])}
+            for c, v in idx.items()}
+
+
+def _load_bars_std(code):
+    """读 data/bars/<code>.csv.gz，按 adjclose/close 复权 O/H/L。返回 [[date,o,h,l,c,v],...]。"""
+    p = os.path.join(BARS_DIR, str(code).replace("/", "_") + ".csv.gz")
+    if not os.path.exists(p):
+        return None
+    rows = {}
+    with gzip.open(p, "rt", encoding="utf-8") as f:
+        for row in csv.DictReader(f):
+            try:
+                cl = float(row.get("close") or 0)
+                if cl <= 0:
+                    continue
+                ac = float(row.get("adjclose") or cl)
+                fct = ac / cl
+                d = str(row["date"])
+                rows[d] = [d, round(float(row.get("open") or 0) * fct, 2),
+                           round(float(row.get("high") or 0) * fct, 2),
+                           round(float(row.get("low") or 0) * fct, 2),
+                           round(ac, 2), int(float(row.get("volume") or 0))]
+            except (ValueError, TypeError, KeyError):
+                continue
+    return [rows[k] for k in sorted(rows)]
+
+
+def _payload_std(code, entry):
+    """按该 code 全部信号日切片 K 线（含前后 PAD），保证每行信号都落在图上。"""
+    bars = _load_bars_std(code)
+    if not bars:
+        return None
+    marks = entry.get("m") or []
+    pos = {b[0]: i for i, b in enumerate(bars)}
+    idxs = [pos[m["t"]] for m in marks if m["t"] in pos]
+    if not idxs:
+        return None
+    lo = max(0, min(idxs) - BARS_PAD)
+    hi = min(len(bars), max(idxs) + BARS_PAD + 1)
+    sel = bars[lo:hi]
+    keep = {b[0] for b in sel}
+    return {"k": code, "n": entry.get("n", code), "bars": sel,
+            "m": [m for m in marks if m["t"] in keep]}
 
 
 def my_title():
@@ -89,13 +184,12 @@ def reset_bars_cache():
 
 
 def _bar_index():
-    """{code: {"n","m"}}：全策略信号标记索引（首次请求时构建，约 2s，之后常驻）。"""
+    """{code: {"n","m"}}：全策略信号标记索引（首次请求时构建，之后常驻）。
+    以看板信号 js 为源，纯标准库实现：不依赖 pandas/numpy，且天然覆盖全部 8 个策略。"""
     with _lock:
         if _BAR_INDEX["d"] is not None:
             return _BAR_INDEX["d"]
-    from lib import barfeed
-    from lib.paths import mdirs
-    idx = barfeed.build_marks_index(mdirs("美股", create=False))
+    idx = _build_bar_index()
     with _lock:
         _BAR_INDEX["d"] = idx
     return idx
@@ -110,8 +204,7 @@ def bars_json(code):
     ent = _bar_index().get(code)
     if not ent:
         return json.dumps({"error": f"没有 {code} 的信号记录"}, ensure_ascii=False).encode("utf-8"), 404
-    from lib import barfeed
-    p = barfeed.payload(code, BARS_DIR, ent)
+    p = _payload_std(code, ent)
     if p is None:
         return json.dumps({"error": f"缺少 {code} 的行情文件"}, ensure_ascii=False).encode("utf-8"), 404
     body = json.dumps(p, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
@@ -213,19 +306,21 @@ def _last_bar_date(code="SPY"):
 
 
 def _latest_signal_date():
-    """三条策略里最新的信号日。V3 有 MA200 市场过滤，弱市可能几个月不出信号，
-    只看 V3 会让人误以为数据没更新，所以取三者的最大值。"""
-    import pandas as pd
+    """各策略里最新的信号日。V3 有 MA200 过滤，弱市可能几个月不出信号，
+    所以取多策略最大值。用标准库读，避免无 pandas 时 /api/info 500。"""
+    import csv
     cands = [
-        (os.path.join(BASE, "output", "signals_v3.csv"), "date"),
-        (os.path.join(BASE, "output", "D1_MA60回踩_信号.csv"), "date"),
-        (os.path.join(BASE, "output", "每日精选_最终.csv"), "date"),
+        os.path.join(BASE, "output", "signals_v3.csv"),
+        os.path.join(BASE, "output", "D1_MA60回踩_信号.csv"),
+        os.path.join(BASE, "output", "每日精选_最终.csv"),
+        os.path.join(BASE, "output", "弱市反弹_最终.csv"),
     ]
     best = ""
-    for p, col in cands:
+    for p in cands:
         try:
-            d = pd.read_csv(p, dtype=str, usecols=[col])
-            v = str(d[col].max())
+            with io.open(p, encoding="utf-8-sig") as f:
+                rd = csv.DictReader(f)
+                v = max((r.get("date", "") for r in rd), default="")
             if v > best:
                 best = v
         except Exception:  # noqa: BLE001
@@ -234,23 +329,24 @@ def _latest_signal_date():
 
 
 def _counts():
-    """三条策略的信号条数 + 最新信号日。"""
-    import pandas as pd
-    out = {"v3": 0, "k7": 0, "k6": 0, "latest": ""}
-    try:
-        d = pd.read_csv(os.path.join(BASE, "output", "signals_v3.csv"),
-                        dtype={"code": str}, usecols=["date", "pattern"])
-        out["v3"] = int(len(d))
-        out["k7"] = int(d["pattern"].astype(str).str.contains("突破回踩").sum())
-        out["latest"] = str(d["date"].max())
-    except Exception:  # noqa: BLE001
-        pass
-    try:
-        k = pd.read_csv(os.path.join(BASE, "output", "早晨之星", "signals_k6.csv"),
-                        dtype={"code": str})
-        out["k6"] = int(len(k))
-    except Exception:  # noqa: BLE001
-        pass
+    """各策略的信号条数 + 最新信号日（标准库读，无 pandas 也能用）。"""
+    import csv
+    out = {"v3": 0, "k7": 0, "k6": 0, "rebound": 0, "latest": ""}
+
+    def rows(path):
+        try:
+            with io.open(path, encoding="utf-8-sig") as f:
+                return list(csv.DictReader(f))
+        except Exception:  # noqa: BLE001
+            return []
+
+    d = rows(os.path.join(BASE, "output", "signals_v3.csv"))
+    out["v3"] = len(d)
+    out["k7"] = sum(1 for r in d if "突破回踩" in str(r.get("pattern", "")))
+    if d:
+        out["latest"] = max(r.get("date", "") for r in d)
+    out["k6"] = len(rows(os.path.join(BASE, "output", "早晨之星", "signals_k6.csv")))
+    out["rebound"] = len(rows(os.path.join(BASE, "output", "弱市反弹_最终.csv")))
     return out
 
 

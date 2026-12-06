@@ -227,6 +227,12 @@ def main():
         f.write(";")
     print("资金 -> data/capital_d1.js")
 
+    # 2026-12-06 加守卫：本脚本会重写 signals_d1.js，冲掉 enrich_signals.py /
+    # patch_dynamic_stops.py 补的 r0~r30 与 tpx/slx。手动单跑时必须自动补回，
+    # 否则看板 D1 的 0日%~30日% 会整片空白。
+    from _ensure_enriched import ensure
+    ensure()
+
 
 if __name__ == "__main__":
     main()

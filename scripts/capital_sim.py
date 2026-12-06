@@ -132,6 +132,9 @@ def simulate2(df, cal, init=100000.0, per=2500.0, pct=0.0, fee=0.0):
 
     dd_peak = np.maximum.accumulate(eq)
     dd = (eq / dd_peak - 1) * 100
+    # 占用率必须对「当时的净值」算，不能对初始本金算：
+    # 本金 10 万涨到 50 万后，占用 30 万 = 60% 仓位，不是 300% 杠杆。
+    oc = np.divide(used, np.where(eq > 0, eq, 1.0)) * 100.0
     years = n / 252.0
     total = eq[-1] / init - 1
     cagr = (eq[-1] / init) ** (1 / years) - 1 if eq[-1] > 0 else -1
@@ -139,7 +142,7 @@ def simulate2(df, cal, init=100000.0, per=2500.0, pct=0.0, fee=0.0):
         "笔数": n_taken, "跳过": skipped,
         "期末权益": eq[-1], "总收益率%": total * 100, "年化%": cagr * 100,
         "最大回撤%": dd.min(), "平均占用": used.mean(), "峰值占用": used.max(),
-        "平均占用率%": used.mean() / init * 100,
+        "平均占用率%": float(oc.mean()), "峰值占用率%": float(oc.max()),
         "交易成本%": fee * 100, "累计成本": fee_paid,
     }, eq, used
 

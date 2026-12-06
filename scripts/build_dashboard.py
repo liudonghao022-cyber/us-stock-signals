@@ -98,6 +98,15 @@ def main():
         k6 = pd.read_csv(k6_path, dtype={"code": str})
         k6["date"] = k6["date"].astype(str)
         k6["entry_date"] = k6["entry_date"].astype(str)
+        # 2026-12-06 低点替代通道新增字段；兼容旧 CSV（缺列时按「标准通道」处理）
+        for _c in ("alt", "low2", "low1", "low0", "gap2", "gap0"):
+            if _c not in k6.columns:
+                k6[_c] = 0 if _c == "alt" else None
+        k6["alt"] = pd.to_numeric(k6["alt"], errors="coerce").fillna(0).astype(int)
+
+        def _f2(v):
+            return None if v is None or pd.isna(v) else round(float(v), 2)
+
         for r in k6.itertuples():
             k6_rows.append({
                 "c": r.code, "n": r.name, "b": "", "d": r.date, "e": r.entry_date,
@@ -115,6 +124,9 @@ def main():
                 "pc": round(float(r.pct), 2), "vr": round(float(r.vr), 2),
                 "at": round(float(r.atr20), 2), "ad": 0,
                 "dm": round(float(r.dist_ma60), 2), "g6": round(float(r.gain60), 2),
+                "al": int(r.alt),
+                "lw2": _f2(r.low2), "lw1": _f2(r.low1), "lw0": _f2(r.low0),
+                "gl2": _f2(r.gap2), "gl0": _f2(r.gap0),
             })
         with open(os.path.join(dd, "signals_k6.js"), "w", encoding="utf-8") as f:
             f.write("window.__SIGNALS_K6=")
@@ -201,6 +213,12 @@ def main():
         if s2 != s:
             io.open(idx, "w", encoding="utf-8").write(s2)
         print(f"缓存版本 v={ver}（index.html 已刷新 {s2.count('?v=' + ver)} 处引用）")
+
+    # 2026-12-06 加守卫：重建信号表会冲掉 enrich_signals.py / patch_dynamic_stops.py
+    # 补的 r0~r30 与 tpx/slx。流水线里顺序是对的，手动单跑本脚本就会漏，
+    # 结果是看板 0日%~30日% 整片空白。这里缺了就自动补跑并校验。
+    from _ensure_enriched import ensure
+    ensure()
 
 
 if __name__ == "__main__":

@@ -17,9 +17,13 @@ sys.path.insert(0, BASE)
 from lib import candle_filter, engine, hot_filter, profiles  # noqa: E402
 from lib.indicators import build  # noqa: E402
 from lib.paths import mdirs  # noqa: E402
+# 放量确认口径与回测共用同一常量，避免两处漂移（2026-12-06）
+from run_daily_model import VOL_VR_MIN  # noqa: E402
 
 RECENT = 40   # 最近多少个交易日
-WEAK_N = 0    # 弱市每天出几只；0 = 空仓。与 build_daily_model_dashboard.py 保持一致
+WEAK_N = 3    # 弱市每天出几只；2026-12-05 由 0 改为 3（用户要求取消弱市空仓）
+              # 注意：okmap 仍作为模型第 18 个特征使用，不能删，只能改配额。
+              # 与 build_daily_model_dashboard.py 保持一致
 
 
 def fit(X, y, lr=0.15, l2=1e-4, iters=400):
@@ -88,6 +92,9 @@ def main():
                     and not bool(dd["excluded"].iloc[i]) and C.iloc[i] > ma60.iloc[i]
                     and dd["gain60"].iloc[i] <= 0.40
                     and mcd.iloc[i] > 0 and mcd.iloc[i] >= mcd.iloc[i - 1]):
+                continue
+            # 放量确认（与 run_daily_model 同源）：MACD柱变好但量比不足 → 排除
+            if float(dd["vr"].iloc[i]) < VOL_VR_MIN:
                 continue
             # 信号日 K 线形态：跳空 / 小实体 / 十字星 → 不算信号
             _rng = float(H.iloc[i] - L.iloc[i])

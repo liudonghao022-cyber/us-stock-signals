@@ -49,7 +49,10 @@
 #tbl.compact th[data-k^="r"]:not(.keep),#tbl.compact td[data-h]:not(.keep){display:none}
 #tbl.compact th:nth-child(5),#tbl.compact td:nth-child(5),#tbl.compact th:nth-child(7),#tbl.compact td:nth-child(7),#tbl.compact th:nth-child(8),#tbl.compact td:nth-child(8),#tbl.compact th:nth-child(40),#tbl.compact td:nth-child(40),#tbl.compact th:nth-child(42),#tbl.compact td:nth-child(42),#tbl.compact th:nth-child(43),#tbl.compact td:nth-child(43){display:none}
 #tbl .nm{display:inline-block;max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:bottom}
-/* 出场那一格：止盈红底 / 止损绿底 / 到期灰底，右上角小三角，右侧（出场之后）的格子淡化 */
+/* 2026-12-05 用户要求：列表首列「名称」隐藏。公司名太长、白占宽度；
+   只是不显示，关键词搜索仍按名称匹配，导出 CSV 仍带名称列。 */
+#tbl th[data-k="n"],#tbl tbody td:first-child:not(.empty){display:none}
+/* 出场那一格：赚红底 / 亏绿底 / 平灰底，右上角小三角标出清仓日；出场之后的格子照常显示涨跌红绿，不再淡化 */
 #tbl td.exc{position:relative;font-weight:700;background:#f1f3f7;
             box-shadow:inset 0 0 0 1.5px #9aa3b2}
 #tbl td.exc.up{background:#fee2e2;box-shadow:inset 0 0 0 1.5px #dc2626}
@@ -58,7 +61,7 @@
                    border-top:7px solid #9aa3b2;border-left:7px solid transparent}
 #tbl td.exc.up::after{border-top-color:#dc2626}
 #tbl td.exc.down::after{border-top-color:#16a34a}
-#tbl td.after,#tbl td.after .up,#tbl td.after .down{color:#c5cad4}
+/* 出场之后的格子保持涨跌红绿，不再强制置灰（2026-12-05 用户要求） */
   table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
   th,td{padding:7px 9px;text-align:right;white-space:nowrap;border-bottom:1px solid #f0f2f6}
   th{position:sticky;top:0;background:#fafbfd;font-weight:600;color:#4b5563;cursor:pointer;
@@ -95,13 +98,99 @@
   .ctools button{padding:3px 9px;font-size:12px}
   .ctools .lg{margin-left:auto;display:flex;gap:10px;align-items:center}
   .dot{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:middle}
-  #chart{display:block;width:100%;height:470px;cursor:crosshair;user-select:none;touch-action:none}
-  .cinfo{padding:10px 14px;border-top:1px solid var(--line);font-size:12.5px;color:#374151}
+  /* ===== 浮窗 = 左 K 线 + 右信号抽屉（2026-12-06 用户要求：分层、不混、不挡） ===== */
+  #chart{display:block;width:100%;height:470px;flex:0 0 auto;cursor:crosshair;user-select:none;touch-action:none}
+  #cfloat .cbody{display:flex;flex-direction:row;overflow:hidden;min-height:0;flex:1 1 auto}
+  .cplot{flex:1 1 auto;min-width:0;overflow-x:hidden;overflow-y:auto;display:flex;flex-direction:column}
+  /* 图下快照：当天信号日的指标取值常驻在 K 线图下方（2026-12-06 用户要求），与右侧淡橙抽屉分开 */
+  .chartsnap{flex:0 0 auto;max-height:132px;overflow:auto;border-top:1px solid var(--line);
+             background:#fbfcfe;padding:7px 12px 9px}
+  .chartsnap h4{margin:0 0 5px;font-size:12px;color:#374151;font-weight:600}
+  .chartsnap h4 span{font-weight:400;color:#9aa3b2;margin-left:8px;font-size:11px}
+  .chartsnap .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;
+                   font-size:12px;color:var(--muted)}
+  .chartsnap .grid b{color:var(--text);font-weight:600}
+  .cinfo{padding:10px 12px;font-size:12.5px;color:#374151}
   .cinfo h3{margin:0 0 6px;font-size:14px}
   .cinfo .tag{display:inline-block;background:#fff7e6;border:1px solid #fde68a;color:#92400e;
               border-radius:5px;padding:1px 7px;margin:0 6px 4px 0;font-size:12px}
-  .cinfo .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;margin-top:8px;color:var(--muted)}
+  .cinfo .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px 10px;margin-top:6px;color:var(--muted)}
   .cinfo .grid b{color:var(--text);font-weight:600}
+  /* 信号抽屉：淡橙底，与 K 线白底一眼分开 */
+  .sigdrawer{flex:0 0 auto;width:min(38%,352px);display:flex;flex-direction:row;
+             border-left:1px solid #f3d9a0;background:#fffbf2;min-height:0}
+  .sigpanel{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;min-height:0}
+  .sigpanel-head{flex:0 0 auto;display:flex;justify-content:space-between;align-items:center;
+                 padding:6px 10px;border-bottom:1px solid #fde68a;background:#fff6e2;
+                 font-size:12px;color:#92400e}
+  .sigpanel-head b{font-size:12.5px}
+  .sigpanel-head button{padding:2px 8px;font-size:11.5px;color:#92400e;border-color:#f3d9a0;background:#fff}
+  .sigpanel-body{flex:1 1 auto;min-height:0;overflow:auto}
+  .sighandle{display:none;flex:0 0 24px;width:24px;height:100%;border:0;border-left:1px solid #f3d9a0;
+             border-radius:0;background:#fff6e2;color:#92400e;font-size:12px;cursor:pointer;
+             writing-mode:vertical-rl;letter-spacing:2px;padding:8px 2px}
+  #cfloat.sigcollapsed .sigpanel{display:none}
+  #cfloat.sigcollapsed .sighandle{display:block}
+  #cfloat.sigcollapsed .sigdrawer{width:24px}
+  /* 收起后浮窗变窄，工具栏收紧：按钮不折行；图例缩为小圆点保留（看K线要用到） */
+  #cfloat.sigcollapsed .ctools{gap:4px;padding:6px 8px;flex-wrap:nowrap}
+  #cfloat.sigcollapsed .ctools button{padding:3px 6px;font-size:12px;white-space:nowrap}
+  #cfloat.sigcollapsed .ctools .lg{gap:6px;font-size:11px}
+  #cfloat.sigcollapsed .ctools .lg span{white-space:nowrap}
+  /* 三层折叠 */
+  .sigsec{border-bottom:1px solid #f3ead6}
+  .sigsec:last-child{border-bottom:0}
+  .sigsec-h{display:flex;justify-content:space-between;align-items:center;cursor:pointer;
+            padding:7px 10px;background:#fffdf8;font-size:12px;color:#374151;user-select:none}
+  .sigsec-h:hover{background:#fff6e2}
+  .sigsec-h .sigsec-t{font-weight:600}
+  .sigsec-h .sigsec-x{color:#a08a63;font-size:11px}
+  .sigsec.closed .sigsec-b{display:none}
+  .sigsec-b{padding:6px 10px 9px}
+  .condbox{margin-top:0;border-top:0;padding-top:0}
+  .condbox .chd{display:flex;justify-content:space-between;align-items:baseline;
+                font-size:12px;color:#6b7280;margin-bottom:4px}
+  .condbox .chd b{color:#111827;font-size:12.5px}
+  .condbox .cg{font-size:10.5px;color:#9aa3b2;letter-spacing:.3px;margin:8px 0 2px}
+  .condbox table{width:100%;border-collapse:collapse;font-size:12px}
+  .condbox td{padding:3px 4px;border-bottom:1px solid #f1f3f7;vertical-align:top}
+  .condbox td:first-child{white-space:nowrap;font-weight:600;color:#374151;width:30%}
+  .condbox td:nth-child(2){color:#8b95a6;font-size:11.5px;width:40%}
+  .condbox td:nth-child(3){text-align:right;font-weight:600;color:#111827;width:26%}
+  .condbox td:last-child{text-align:right;width:20px;font-weight:700}
+  /* 抽屉变窄后条件表收敛：条件名给足宽度不拆字，阈值/实测/勾号压缩 */
+  .sigdrawer .condbox table{table-layout:fixed;font-size:10.5px}
+  .sigdrawer .condbox td:first-child{width:32%;white-space:normal;overflow-wrap:break-word;font-size:10.5px}
+  .sigdrawer .condbox td:nth-child(2){width:28%;white-space:normal;font-size:10px}
+  /* 实测值常是一长串（下影/吞没/站回下轨…），改为完整换行展示，不再 nowrap 截断 */
+  .sigdrawer .condbox td:nth-child(3){width:32%;white-space:normal;overflow-wrap:anywhere;
+                                       text-align:right;font-size:10.5px;line-height:1.55}
+  .sigdrawer .condbox td:nth-child(4){width:8%;text-align:center;vertical-align:top}
+  .sigdrawer .condbox .cnote{font-size:10px;line-height:1.5}
+  .condbox .ok{color:#15803d}
+  .condbox .bad{color:#b91c1c}
+  .condbox .cnote{margin-top:7px;font-size:11px;line-height:1.6;color:#98a1b0;
+                  background:#f8fafc;border-radius:5px;padding:5px 7px}
+  .condbox .cwarn{margin:0 0 7px;font-size:11.5px;color:#92400e;background:#fffbeb;
+                  border:1px solid #fde68a;border-radius:5px;padding:5px 7px}
+  /* ===== 信号详情浮窗：点左侧列表才出现，默认右上角，可拖动/关闭 ===== */
+  #cfloat{position:fixed;top:132px;right:24px;width:min(62vw,980px);max-width:calc(100vw - 24px);
+          max-height:calc(100vh - 156px);display:none;flex-direction:column;z-index:70;
+          background:#fff;border:1px solid #c9d2e3;border-radius:12px;overflow:hidden;
+          box-shadow:0 20px 56px rgba(15,23,42,.24)}
+  #cfloat.sigcollapsed{width:min(46vw,660px)}
+  #cfloat.on{display:flex}
+  #cfloat .ctools{cursor:move;user-select:none}
+  #cfloat.dragging{box-shadow:0 26px 70px rgba(15,23,42,.32)}
+  #cfloat.dragging #chart{pointer-events:none}
+  .cfdrag{color:#94a3b8;font-size:12px;letter-spacing:1px;white-space:nowrap}
+  #cclose{padding:2px 9px;font-size:13px;line-height:1.3}
+  #cfit.on{border-color:#2563eb;color:#2563eb;background:#eef4ff;font-weight:600}
+  @media (max-width:760px){
+    #cfloat{left:8px;right:8px;width:auto;max-width:none;top:76px;max-height:calc(100vh - 92px)}
+    #cfloat.sigcollapsed{width:auto}
+    .sigdrawer{width:min(46%,300px)}
+  }
   .hint{padding:16px;color:var(--muted);font-size:13px}
   .banner{margin:10px 20px 0;padding:10px 14px;border-radius:8px;background:#fff7e6;
           border:1px solid #fde68a;color:#92400e;font-size:13px;display:none}
@@ -134,9 +223,11 @@
       <option value="v3">V3 多头策略</option>
       <option value="k7">突破回踩 K7</option>
       <option value="k6">早晨之星（独立）</option>
-        <option value="d1">MA60 突破回踩 D1</option>
-        <option value="daily">每日精选（强市最多 3 只 · 含弱市反弹）</option>
-        <option value="d2">D2 MA60缠绕（日均 4.4 条）</option>
+      <option value="d1">MA60 突破回踩 D1</option>
+      <option value="daily">每日精选（每天最多 8 只 · 仅趋势）</option>
+      <option value="rebound">弱市反弹（独立 · 2R/10日）</option>
+      <option value="d2">D2 MA60缠绕（日均 4.4 条）</option>
+      <option value="combo">★ 高胜率组合（每日≤3只 · 净胜率 59.5%）</option>
     </select></div>
   <div class="f"><label>代码 / 名称</label>
     <input id="kw" placeholder="如 AAPL 或 Apple" style="width:158px"></div>
@@ -163,6 +254,12 @@
   <div class="f"><label>退出规则</label>
     <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#374151;height:31px">
       <input type="checkbox" id="stop15" checked style="width:auto"> <span id="stoplabel">按清仓标准（各策略出场规则不同，详见选股条件总表）；不勾=持满 30 日</span></label></div>
+  <div class="f"><label>交易成本（双边，全局）</label>
+    <select id="simFee" style="min-width:190px">
+      <option value="0">0%（零成本，仅看毛利）</option>
+      <option value="0.3" selected>0.3%（常规，默认）</option>
+      <option value="0.5">0.5%（小盘压力档）</option>
+    </select></div>
   <div class="f"><label>单笔股数（股/笔）</label>
     <input type="number" id="cap" value="1" min="1" step="1" style="width:94px"></div>
   <div class="f"><label>&nbsp;</label>
@@ -221,7 +318,8 @@
         <th data-k="r29">29日%</th>
         <th data-k="r30">30日%</th>
         <th data-k="amt">清仓收益</th>
-        <th data-k="amtR">清仓收益率</th>
+        <th data-k="amtR">清仓收益率(毛)</th>
+        <th data-k="namtR">净收益率(扣成本)</th>
         <th data-k="flt">持仓收益(未清仓)</th>
         <th data-k="fltR">持仓收益率</th>
         <th data-k="totR">总收益率</th>
@@ -239,10 +337,12 @@
     </div>
   </div>
 
-  <aside class="right card">
-    <div class="ctools">
+  <aside class="right card" id="cfloat">
+    <div class="ctools" id="cfhead" title="按住标题栏拖动，双击复位到右上角">
+      <span class="cfdrag">⠿</span>
       <button id="czin">放大 +</button><button id="czout">缩小 −</button>
       <button id="call">全览</button><button id="cfocus">回到信号</button>
+      <button id="cfit" title="默认：纵轴先按屏幕内 K 线的高低点算，止盈/止损最多把轴撑到 1.7 倍，再远就贴边标注。点一下＝强制全部纳入（区间完整，但横盘票会被压扁）">含止盈止损</button>
       <button id="cprev">‹ 上一信号</button><button id="cnext">下一信号 ›</button>
       <span class="lg">
         <span><i class="dot" style="background:#f59e0b"></i>MA5</span>
@@ -251,9 +351,22 @@
         <span><i class="dot" style="background:#9ca3af"></i>MA60</span>
         <span><i class="dot" style="background:#e0483a"></i>MACD</span>
       </span>
+      <button id="cclose" title="关闭（Esc）">✕</button>
     </div>
-    <canvas id="chart"></canvas>
-    <div class="cinfo" id="cinfo"><div class="hint">点击左侧任意一行，查看该信号的 K 线（信号日已标注触发原因）</div></div>
+    <div class="cbody">
+      <div class="cplot">
+        <canvas id="chart"></canvas>
+        <div class="chartsnap" id="chartsnap"></div>
+      </div>
+      <div class="sigdrawer" id="sigdrawer">
+        <div class="sigpanel" id="sigpanel">
+          <div class="sigpanel-head"><b>信号详情 · 目标价 / 限号条件 / 结果</b>
+            <button id="sigfold" title="收起信号区，只留 K 线">收起 ▸</button></div>
+          <div class="sigpanel-body cinfo" id="cinfo"><div class="hint">点击左侧任意一行，这里会弹出该信号的 K 线与持仓明细。</div></div>
+        </div>
+        <button class="sighandle" id="sighandle" title="展开信号区">信号 ◂</button>
+      </div>
+    </div>
   </aside>
 </main>
 
@@ -263,12 +376,7 @@
     <span style="font-weight:400;color:#6b7280;font-size:12px;margin-left:10px">
       按次开盘入场 · 出场规则随策略切换（见选股条件总表）· 逐日盯市</span></h3>
   <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 10px;font-size:13px;color:#374151">
-    <span>交易成本：</span>
-    <select id="simFee" style="font-size:12px;padding:3px 6px">
-      <option value="0">0%（零成本回测）</option>
-      <option value="0.3" selected>0.3%（常规，默认）</option>
-      <option value="0.5">0.5%（小盘股压力档）</option>
-    </select>
+    <span>交易成本（跟随顶部全局开关）：</span>
     <span id="simFeeNote" style="color:#92400e"></span>
   </div>
   <div class="stats" id="simsum" style="padding:0 0 10px;background:transparent;border:0"></div>
@@ -278,7 +386,12 @@
     ① <b>顶部统计栏 = 逐笔等权</b>：每条信号算一个收益率，直接算术平均（如 +0.67%），与投了多少钱、同时持几只、有没有复利都无关。<br>
     ② <b>下方资金模拟 = 组合净值</b>：本金 $100,000，每笔 = 当时净值 × 1/槽位，逐日盯市、盈利再投入（复利），现金不足就跳过信号。它回答「账户整体赚了多少」，不是「平均每笔赚多少」。<br>
     ③ 所以不能用「+0.67% × 笔数」去对总收益率：一个是等权单笔均值，一个是加权复利，中间还有跳过、回撤和仓位占用。<br>
-    ④ <b>历史回测、非实盘</b>：股票池是「今天还在交易」的票（幸存者偏差）、止盈止损按触发价成交（未计排队滑点）、次日高开 ≥1% 的单子被丢弃。零成本口径偏乐观，切到 0.3% / 0.5% 才是更接近实盘的量级。
+    ④ <b>历史回测、非实盘</b>：股票池是「今天还在交易」的票（幸存者偏差）、止盈止损按触发价成交（未计排队滑点）、次日高开 ≥1% 的单子被丢弃。零成本口径偏乐观，切到 0.3% / 0.5% 才是更接近实盘的量级。<br>
+    ⑤ <b>同一批「每日精选」信号，不同成本档差这么多</b>（同一套撮合，只改成本，2026-12-06 量能过滤后 30,134 条）：
+    <b>+168.1%</b>（零成本）→
+    <b>−5.7%</b>（0.3%）→
+    <b>−46.6%</b>（0.5%）；年化对应 +4.61% / −0.27% / −2.83%。
+    成本是<b>按笔全额扣</b>的，20 年上万笔会把复利吃掉一大半，所以「总收益」对成本档极其敏感——这不是策略变差，是扣费口径不同。<b>每日精选在 0.3% 成本下已转负</b>，是当前需要注意的点。
   </div>
   <div style="font-size:13px;color:#4b5563;margin:12px 0 6px">按策略资金模拟明细（本金 10 万，随成本档切换）</div>
   <div class="scrollbox" id="simtbl"></div>
@@ -293,7 +406,7 @@
 </section>
 
 <section class="legend card" id="capseq">
-  <h3>资金占用<select id="capStrat" class="stratpick" style="margin-left:8px;font-size:12px;padding:1px 4px"><option value="v3">V3 全部</option><option value="d1">D1 MA60回踩</option><option value="daily">每日精选</option></select><span id="caprange" style="font-weight:400;color:#6b7280;font-size:12px;margin-left:10px"></span></h3>
+  <h3>资金占用<span id="capmode" style="font-weight:400;color:#6b7280;font-size:12px;margin-left:8px">备足峰值本金 · 每笔固定 $10,000 · 不含成本</span><select id="capStrat" class="stratpick" style="margin-left:8px;font-size:12px;padding:1px 4px"><option value="v3">V3 全部</option><option value="k7">突破回踩 K7</option><option value="k6">早晨之星 K6</option><option value="d2">D2 MA60缠绕</option><option value="d1">D1 MA60回踩</option><option value="daily">每日精选</option><option value="rebound">弱市反弹</option><option value="combo">高胜率组合</option></select><span id="caprange" style="font-weight:400;color:#6b7280;font-size:12px;margin-left:10px"></span></h3>
   <div class="stats" id="capsum" style="padding:0 0 10px;background:transparent;border:0"></div>
   <div class="scrollbox" id="captbl"></div>
 </section>
@@ -301,15 +414,16 @@
 
 
 <section class="legend card" id="distsec">
-  <h3>收益率分布<select id="distStrat" class="stratpick" style="margin-left:8px;font-size:12px;padding:1px 4px"><option value="v3">V3 全部</option><option value="d1">D1 MA60回踩</option><option value="daily">每日精选</option></select>（30 日内最大涨幅 vs 最大跌幅）
+  <h3>收益率分布<select id="distStrat" class="stratpick" style="margin-left:8px;font-size:12px;padding:1px 4px"><option value="v3">V3 全部</option><option value="k7">突破回踩 K7</option><option value="k6">早晨之星 K6</option><option value="d2">D2 MA60缠绕</option><option value="d1">D1 MA60回踩</option><option value="daily">每日精选</option><option value="rebound">弱市反弹</option><option value="combo">高胜率组合</option></select>（30 日内最大涨幅 vs 最大跌幅）
     <span style="font-weight:400;color:#6b7280;font-size:12px;margin-left:10px">
       曲线=实测核密度，细线=同均值/方差的正态拟合</span></h3>
   <div style="font-size:12px;color:#6b7280;margin-bottom:8px">
     最大涨幅 = 30 日内最高价 ÷ 建仓价 − 1　｜　最大跌幅 = 30 日内最低价 ÷ 建仓价 − 1</div>
   <canvas id="distcv" style="width:100%;height:420px;display:block"></canvas>
 </section>
+
 <section class="legend card" id="pathsec" style="display:none">
-  <h3>持仓路径分位数<select id="pathStrat" class="stratpick" style="margin-left:8px;font-size:12px;padding:1px 4px"><option value="v3">V3 全部</option><option value="d1">D1 MA60回踩</option><option value="daily">每日精选</option></select></h3>
+  <h3>持仓路径分位数<select id="pathStrat" class="stratpick" style="margin-left:8px;font-size:12px;padding:1px 4px"><option value="v3">V3 全部</option><option value="d1">D1 MA60回踩</option><option value="daily">每日精选</option><option value="rebound">弱市反弹</option></select></h3>
   <div class="two">
     <div>
       
@@ -334,9 +448,10 @@
     <dt>买入股数</dt><dd>每笔固定买几股，<b>默认 1 股</b>（页面顶部可改）。美股按股交易，1 手 = 100 股，手数 = 股数 ÷ 100</dd>
     <dt>投入金额</dt><dd><code>买入股数 × 建仓价</code>，这一笔实际投出去的钱</dd>
     <dt>1日 / 5日 / 15日 / 30日 %</dt><dd>从建仓价到「建仓日之后第 N 个交易日收盘」的涨跌幅（复权口径，含分红送股）</dd>
-    <dt>出场高亮格</dt><dd>持有期收益列里<b>带底色 + 右上角小三角</b>的那一格 = <b>出场当天的收盘价</b>（止盈红底、止损绿底、到期灰底），它右边的格子是出场之后的走势，已淡化。注意列号比「持仓第 N 日」小 1：<code>0日%</code> 是建仓日当天收盘，所以「持仓第 5 个交易日」止盈 → 高亮 <code>4日%</code></dd>
+    <dt>出场 / 最新高亮格</dt><dd>持有期收益列里<b>带底色 + 右上角小三角</b>的那一格：<b>已清仓</b> = 出场当天的收盘价（赚红底、亏绿底），它右边的格子是出场之后的走势；<b>未清仓（持有中）</b> = 最新一个有数据的交易日收盘，浮动赚红底、浮动亏绿底，鼠标停上去会显示「第几个交易日 · 最新收盘日 · 当前浮动」。注意列号比「持仓第 N 日」小 1：<code>0日%</code> 是建仓日当天收盘，所以「持仓第 5 个交易日」→ 高亮 <code>4日%</code></dd>
     <dt>清仓收益(N日)</dt><dd>这一笔<b>已了结</b>的盈亏：<code>买入股数 × 建仓价 × 收益率</code>。没满 N 日的信号显示 —，不计入合计</dd>
-    <dt>清仓收益率</dt><dd><code>清仓收益 ÷ 投入金额</code>，已了结部分的收益率（等比例于 N 日涨跌幅）</dd>
+    <dt>清仓收益率(毛)</dt><dd><code>清仓收益 ÷ 投入金额</code>，<b>未扣手续费</b>的已了结收益率</dd>
+    <dt>净收益率(扣成本)</dt><dd><code>毛收益率 − 双边成本</code>（默认 0.3%，可在顶部「交易成本」切换），与顶部净胜率 / 净平均同源。<b>这是判断策略是否值得做的口径</b></dd>
     <dt>持仓收益(未清仓)</dt><dd>还没走完 N 日的信号，按<b>最新收盘价</b>算的浮动盈亏：<code>买入股数 × 建仓价 × 至今收益率</code>，后面标注已持有几个交易日</dd>
     <dt>总收益率</dt><dd><code>(清仓收益 + 持仓收益) ÷ 投入金额</code>：单笔口径，已清仓时与「清仓收益率」相同、未清仓时与「持仓收益率」相同，只看这一笔的金额，别当组合收益</dd>
     <dt>总分</dt><dd>趋势 35 + 动能 30 + 形态 25 + 量能 10，满分 100（只展示 ≥60 分的）</dd>
@@ -344,7 +459,7 @@
   </dl>
   <div class="fml">
     <b>统计栏口径</b><br>
-    胜率 / 平均 / 中位 = 逐笔等权（每笔算一个样本，与股数无关）<br>
+    净胜率 / 净平均 / 净中位 = 逐笔等权，<b>已扣双边成本</b>（默认 0.3%）；毛口径只作对照<br>
     平均持仓 = 已了结笔数的平均持有交易日<br>
     每持仓日 = 平均收益 ÷ 平均持仓天数（= Σ收益 ÷ Σ持仓日，与仓位无关，可直接横向比不同持有期）<br>
     保本胜率 = |平均亏损| ÷ (平均盈利 + |平均亏损|)，实际胜率高于它才有正期望<br>
@@ -352,36 +467,53 @@
     <span style="color:#92400e">表内「投入金额 / 清仓收益($)」是 1 股口径且按股价加权，只能看金额量级，<b>不能</b>当组合收益率；组合年化见下方「资金模拟」。</span>
   </div>
   <div class="fml" style="border-color:#fde68a;background:#fffbeb">
-    <b>「51% 还是 60 多」——是两套策略、两套出场规则，不是同一个数变了</b><br>
-    · <b>V3 / D1 / D2 / K7 / K6</b>：固定 <b>+8% 止盈 / −15% 止损 / 30 日到期</b>（K7/K6 用结构止损），D1 清仓胜率 <b>60.2%</b>（49,520 条）。<br>
-    · <b>每日精选（含弱市反弹）</b>：止盈 <b>min(4×ATR, 8%)</b> / 止损 <b>2×ATR</b> / 30 日（弱市反弹 10 日），清仓胜率 <b>51.9%</b>（11,841 条）。<br>
-    · 记忆里的 60 多是 <b>V3/D1 的固定 +8%/−15% 规则</b>，和每日精选不是同一策略；每日精选早期用 4×ATR 无上限（止盈中位 15.4%）时胜率 42%，2026-12-04 加 <b>8% 硬顶</b>后回到 51.9%。<b>高胜率 ≠ 赚钱</b>：0.5% 双边成本下 D1 年化转负（−0.53%），每日精选只剩 1.88%，见资金模拟面板。<br>
-    · 统计栏的胜率/均值前已标注当前策略名：切到 D1 显示 60.1%，切到每日精选显示 51.9%。<br>
-    · 「清仓赚 / 亏」与「清仓收益率」现在同源：都取实际出场收益（弱市反弹持满 <b>10 日</b>到期，其它策略 30 日），不会再出现「第10日 · 赚」却配一个 −18% 的清仓收益率。
+    <b>「46% 还是 59%」——是不同策略、不同出场规则、不同成本口径，不是同一个数变了</b><br>
+    · <b>8 个策略净胜率一览</b>（已了结信号、出场收益扣 0.3% 双边成本，2026-12-06 全量重算）：
+      高胜率组合 <b>59.5%</b>（15,612 条）· D2 <b>59.4%</b>（22,030）· D1 <b>58.7%</b>（49,490）· V3 <b>58.1%</b>（6,221）· K7 <b>56.1%</b>（1,045）· K6 <b>56.1%</b>（658）· 弱市反弹 <b>48.4%</b>（1,870）· 每日精选 <b>46.8%</b>（30,134）。<br>
+    · <b>出场规则不同</b>：V3 / D1 / D2 固定 <b>+8% / −15% / 30 日</b>；K7 / K6 是 +8% / 结构止损（箱体下沿 / 星线低点）/ 30 日；每日精选是 <b>ATR 动态</b>（止盈 min(4×ATR,8%) / 止损 2×ATR / 30 日）；弱市反弹是 <b>2R（硬顶 +8%）/ 信号日低点−0.3ATR / 10 日</b>。<br>
+    · <b>每日精选 46.8% 是加了「量能确认」后的最新值</b>（2026-12-06：MACD 柱变好但量比 ≤1.1 的信号剔除，32,400→30,134 条，破 15% 风险 23.6%→19.7%）。旧文档里的 51%／52%／12,502 条均为加过滤前的历史口径，不再适用。<br>
+    · <b>胜率 ≠ 赚钱</b>：弱市反弹净胜率仅 48.4% 但每笔净均值 +0.777%；D1 净胜率 58.7% 每笔却只有 +0.317%。看策略值不值得做，要看<b>净均值</b>和资金模拟的年化，不能只看胜率。资金模拟 0.3% 成本下：D1 年化 +1.62%、每日精选 <b>−0.27%（已转负）</b>；0.5% 成本下 D1 −0.53%、每日精选 −2.83%。<br>
+    · <b>顶部统计栏与表格已改为净口径</b>（默认扣 0.3% 双边成本），毛胜率仅作对照。切换顶部「交易成本」会同步刷新统计栏、表格和下方资金模拟。统计栏胜率/均值前都带当前策略名。<br>
+    · <b>净胜率 vs 达标率</b>：达标率是模型训练标签（30 日内最高摸到 +8% 且没破 −15%，只看极值、不扣成本）；净胜率是按真实出场顺序、扣 0.3% 成本后赚钱的比例。两者口径不同，不能直接比高低。<br>
+    · 「清仓赚 / 亏」与「清仓收益率」同源：都取实际出场收益（弱市反弹持满 <b>10 日</b>到期，其它策略 30 日）。<br>
+    · 切换「每日精选」下拉时不再看到反弹信号；要看反弹请单独选「弱市反弹」。资金模拟面板两条曲线并列，可各自切成本档对比。
   </div>
 </section>
 
-<script src="data/build_info.js?v=20261204170043"></script>
-<script src="data/signals.js?v=20261204170043"></script>
-<script src="data/signals_k6.js?v=20261204170043"></script>
-<script src="data/pathstats.js?v=20261204170043"></script>
-<script src="data/pathstats_d1.js?v=20261204170043"></script>
-<script src="data/pathstats_daily.js?v=20261204170043"></script>
-<script src="data/dist.js?v=20261204170043"></script>
-<script src="data/dist_d1.js?v=20261204170043"></script>
-<script src="data/dist_daily.js?v=20261204170043"></script>
-<script src="data/capital.js?v=20261204170043"></script>
-<script src="data/capital_d1.js?v=20261204170043"></script>
-<script src="data/capital_daily.js?v=20261204170043"></script>
-<script src="data/capsim.js?v=20261204170043"></script>
-<script src="data/bench.js?v=20261204170043"></script>
-<script src="data/drawdown.js?v=20261204170043"></script>
+<script src="data/build_info.js?v=20261206035200"></script>
+<script src="data/signals.js?v=20261206035200"></script>
+<script src="data/signals_k6.js?v=20261206035200"></script>
+<script src="data/pathstats.js?v=20261206035200"></script>
+<script src="data/pathstats_d1.js?v=20261206035200"></script>
+<script src="data/pathstats_daily.js?v=20261206035200"></script>
+<script src="data/pathstats_rebound.js?v=20261206035200"></script>
+<script src="data/dist.js?v=20261206035200"></script>
+<script src="data/dist_d1.js?v=20261206035200"></script>
+<script src="data/dist_daily.js?v=20261206035200"></script>
+<script src="data/dist_rebound.js?v=20261206035200"></script>
+<script src="data/dist_k7.js?v=20261206035200"></script>
+<script src="data/dist_k6.js?v=20261206035200"></script>
+<script src="data/dist_d2.js?v=20261206035200"></script>
+<script src="data/dist_combo.js?v=20261206035200"></script>
+<script src="data/capital.js?v=20261206035200"></script>
+<script src="data/capital_d1.js?v=20261206035200"></script>
+<script src="data/capital_daily.js?v=20261206035200"></script>
+<script src="data/capital_rebound.js?v=20261206035200"></script>
+<script src="data/capital_k7.js?v=20261206035200"></script>
+<script src="data/capital_k6.js?v=20261206035200"></script>
+<script src="data/capital_d2.js?v=20261206035200"></script>
+<script src="data/capital_combo.js?v=20261206035200"></script>
+<script src="data/capsim.js?v=20261206035200"></script>
+<script src="data/bench.js?v=20261206035200"></script>
+<script src="data/drawdown.js?v=20261206035200"></script>
 <script>
 const HZ = {r0:"0日", r1:"1日", r2:"2日", r3:"3日", r4:"4日", r5:"5日", r6:"6日", r7:"7日", r8:"8日", r9:"9日", r10:"10日", r11:"11日", r12:"12日", r13:"13日", r14:"14日", r15:"15日", r16:"16日", r17:"17日", r18:"18日", r19:"19日", r20:"20日", r21:"21日", r22:"22日", r23:"23日", r24:"24日", r25:"25日", r26:"26日", r27:"27日", r28:"28日", r29:"29日", r30:"30日"};
 const PATS_V3 = ["红三兵","大阳线","看涨吞没","一阳穿多线"];   // 路径 A 的 K1~K4
 const PATS_K6 = ["早晨之星"];
 let PATS = PATS_V3.slice();
 const C_UP="#e0483a", C_DOWN="#188a5c", C_GRID="#eef1f6", C_AXIS="#6b7280";
+const HOLD_BARS = 30;    // 持仓窗口：30 个交易日（与回测的到期日一致）
+const FUT_PAD = HOLD_BARS + 4;   // 图右端预留的空槽：让最新一根 K 线不贴边，30 天窗口画得全
 const C_MA5="#f59e0b", C_MA20="#2563eb", C_MA60="#9ca3af";
 let RAW=[], ROWS=[], PAGE=1, SORT={k:"d",asc:false}, SEL=null;
 /* 当前策略下「每只股票有哪些信号日」的索引。K 线上的标记必须限定在这个集合内，
@@ -443,11 +575,11 @@ $("exp").onclick = () => {
   const h=$("hsel").value;
   const head=["代码","名称","信号日","建仓日","信号日收盘","建仓价","买入股数","投入金额","每股收益",
               "0日%","1日%","2日%","3日%","4日%","5日%","6日%","7日%","8日%","9日%","10日%","11日%","12日%","13日%","14日%","15日%","16日%","17日%","18日%","19日%","20日%","21日%","22日%","23日%","24日%","25日%","26日%","27日%","28日%","29日%","30日%",
-              "清仓收益("+(STOP_ON()?"清仓标准":HZ[h])+")","清仓收益率%","持仓收益(未清仓)","持仓收益率%","总收益率%","退出方式","退出日","已持有交易日","总分","触发形态"];
+              "清仓收益("+(STOP_ON()?"清仓标准":HZ[h])+")","清仓收益率%(毛)","净收益率%(扣"+curFee().toFixed(1)+"%成本)","持仓收益(未清仓)","持仓收益率%","总收益率%","退出方式","退出日","已持有交易日","总分","触发形态"];
   const lines=[head.join(",")];
   ROWS.forEach(r=>lines.push([r.c,`"${r.n||""}"`,r.d,r.e,r.cl,r.en,r.sh,r.inv,r.ps,
     r.r0,r.r1,r.r2,r.r3,r.r4,r.r5,r.r6,r.r7,r.r8,r.r9,r.r10,r.r11,r.r12,r.r13,r.r14,r.r15,r.r16,r.r17,r.r18,r.r19,r.r20,r.r21,r.r22,r.r23,r.r24,r.r25,r.r26,r.r27,r.r28,r.r29,r.r30,
-    r.amt===null?"":r.amt.toFixed(2),r.amtR===null?"":r.amtR,
+    r.amt===null?"":r.amt.toFixed(2),r.amtR===null?"":r.amtR,r.namtR===null?"":r.namtR,
     r.flt===null?"":r.flt.toFixed(2),r.fltR===null?"":r.fltR,r.totR===null?"":r.totR,r.exw||"",r.exd==null?"":r.exd,
     r.amt===null?r.hd:(r.exd==null?"":r.exd),r.s,`"${r.tp}"`].join(",")));
   const blob=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
@@ -463,28 +595,38 @@ function trigOnly(p){
 }
 
 /* 出场规则不是全站统一：V3/D1/D2 固定 +8%/-15%，K7/K6 结构止损，
-   每日精选才是 ATR 动态（弱市反弹 10 日）。详见 选股条件总表.md 第 10 节。 */
+   每日精选才是 ATR 动态，弱市反弹独立为 2R/10 日。详见 选股条件总表.md「出场规则一页对照」。 */
 function EXIT_RULE(){
   const m = ($("strategy") && $("strategy").value) || "v3";
-  if (m === "daily") return "止盈 min(4×ATR, 8%) / 止损 2×ATR / 30日（弱市反弹 10 日）";
+  if (m === "combo") return "出场完全沿用来源策略原档（D2 仍 +8%/−15%，不改编）；每日≤3只";
+  if (m === "daily") return "止盈 min(4×ATR, 8%) / 止损 2×ATR / 30日（仅趋势）";
+  if (m === "rebound") return "止盈 2R（硬顶 +8%）/ 止损＝信号日低点−0.3ATR / 10日";
   if (m === "k6") return "止盈 +8% / 止损＝跌破星线最低价 / 30日";
   if (m === "k7") return "止盈 +8% / 止损＝跌破箱体下沿 / 30日";
   return "止盈 +8% / 止损 −15% / 30日";
 }
 function SL_LABEL(){
   const m = ($("strategy") && $("strategy").value) || "v3";
+  if (m === "combo") return "止损按来源策略（D2 仍 −15%）";
   if (m === "k6") return "止损＝跌破星线最低价";
   if (m === "k7") return "止损＝跌破箱体下沿";
   if (m === "daily") return "止损 2×ATR";
+  if (m === "rebound") return "止损＝信号日低点−0.3ATR";
   return "止损 −15%";
 }
 function STOP_ON(){ const el=$("stop15"); return el ? !!el.checked : false; }
+
+/* 全局双边交易成本，与资金模拟同一开关。下拉 value 直接就是百分数：0.3 = 0.3%。
+   净收益率 = 毛收益率 − curFee()（百分点），不要再乘 100——0.3% 不是 30%。 */
+function curFee(){ const el=$("simFee"); return el ? (+el.value||0) : 0.3; }
+function netOf(gross){ return (gross===null||gross===undefined) ? null : gross - curFee(); }
 
 /* 每笔固定买 qty 股（默认 1 股）
    投入金额 = 股数 × 建仓价
    清仓收益 = 股数 × 建仓价 × 收益率       清仓收益率 = 清仓收益 / 投入金额
    总收益   = 清仓收益 + 持仓收益          总收益率   = 总收益 / 投入金额
-   收益率口径：勾选 -15% 止损时用「止损后收益」，否则用所选持有期的持满收益 */
+   收益率口径：勾选 -15% 止损时用「止损后收益」，否则用所选持有期的持满收益
+   净口径：每笔按双边成本扣除，用于净胜率 / 净平均 / 净收益列 */
 function decorate(h,qty){
   const stop = STOP_ON();
   ROWS.forEach(r=>{
@@ -500,12 +642,17 @@ function decorate(h,qty){
     const stillOpen = (r.exw === "到期" && r.exd != null && r.exd < holdLimit);
     const rp = (stop && !isOpen && r.ex !== null && r.ex !== undefined && !stillOpen) ? r.ex : r[h];
     r.rr = rp;
-    if (rp === null || rp === undefined || en <= 0){ r.ps = null; r.amt = null; }
-    else { r.ps = +(en * rp / 100).toFixed(2); r.amt = +(r.ps * qty).toFixed(2); }
+    r.nr = netOf(rp);   // 净收益率（扣双边成本）
+    if (rp === null || rp === undefined || en <= 0){ r.ps = null; r.amt = null; r.namt = null; }
+    else {
+      r.ps = +(en * rp / 100).toFixed(2); r.amt = +(r.ps * qty).toFixed(2);
+      r.namt = +(en * r.nr / 100 * qty).toFixed(2);
+    }
     if (r.amt === null && r.rn !== null && r.rn !== undefined && en > 0){
       r.flt = +(en * r.rn / 100 * qty).toFixed(2);
     } else { r.flt = null; }
     r.amtR = (r.amt === null || r.inv <= 0) ? null : +(r.amt / r.inv * 100).toFixed(2);
+    r.namtR = r.nr;   // 净收益率列（与净统计同源）
     r.totAmt = (r.amt === null && r.flt === null) ? null : +(((r.amt||0) + (r.flt||0))).toFixed(2);
     r.fltR = (r.flt === null || r.inv <= 0) ? null : +(r.flt / r.inv * 100).toFixed(2);
     r.totR = (r.totAmt === null || r.inv <= 0) ? null : +(r.totAmt / r.inv * 100).toFixed(2);
@@ -543,9 +690,12 @@ function applyFilters(){
 function renderStats(h,cap){
   const done=ROWS.filter(r=>r.amt!==null);
   const open=ROWS.filter(r=>r.flt!==null);
-  const vals=done.map(r=>r.rr);
+  const gvals=done.map(r=>r.rr);            // 毛利（对照）
+  const vals=done.map(r=>r.nr);             // 净利（主口径，已扣双边成本）
+  const feePct=curFee();
   const n=ROWS.length, ok=vals.filter(v=>v>0).length;
   const avg=vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+  const gAvg=gvals.length?gvals.reduce((a,b)=>a+b,0)/gvals.length:null;
 
   /* 时间维度：平均持仓天数；每持仓日 = 每笔平均收益 ÷ 平均天数 = Σ收益 ÷ Σ持仓日（与仓位无关） */
   const dv=done.map(r=>r.exd).filter(v=>v!==null&&v!==undefined&&v>=0);
@@ -580,17 +730,21 @@ function renderStats(h,cap){
 
   const sgn=v=>`${v>0?"+":""}${v.toFixed(3)}%`;
   const sgn2=v=>`${v>0?"+":""}${v.toFixed(2)}%`;
-  /* 胜率/均值前显式带上当前策略名：D1 是 60%，每日精选是 51.9%，
-     两套策略两套止盈止损，不标注就会被当成「同一个数怎么变了」。 */
+  /* 胜率/均值前显式带上当前策略名：D1 毛 60.1% / 净 58.7%，每日精选毛 47.1% / 净 46.8%，
+     各策略出场规则不同，不标注就会被当成「同一个数怎么变了」。 */
   const STRAT_NAME = {v3:"V3 多头", k7:"突破回踩 K7", k6:"早晨之星",
-                      d1:"D1 MA60回踩", daily:"每日精选", d2:"D2 MA60缠绕"};
+                      d1:"D1 MA60回踩", daily:"每日精选", rebound:"弱市反弹", d2:"D2 MA60缠绕",
+                      combo:"高胜率组合"};
   const _sn = STRAT_NAME[CURMODE] || "";
-  const kWin=(_sn?_sn+" · ":"")+(STOP_ON()?"清仓胜率":HZ[h]+"胜率");
-  const kAvg=(_sn?_sn+" · ":"")+(STOP_ON()?"清仓平均":HZ[h]+"平均");
+  const kWin=(_sn?_sn+" · ":"")+"净胜率"+(feePct>0?`（含 ${feePct}% 成本）`:"（零成本）");
+  const kAvg=(_sn?_sn+" · ":"")+"净平均"+(feePct>0?`（含 ${feePct}% 成本）`:"（零成本）");
   const beTxt=be===null?"":`（保本需 ${be.toFixed(1)}%）`;
+  const gWin=gvals.length?(gvals.filter(v=>v>0).length/gvals.length*100):0;
   const medTxt=med===null?"":`（中位 ${sgn2(med)}${capped?" · 止盈封顶":""}）`;
+  const grossTxt=(feePct>0&&gAvg!==null)
+    ?`<span class="muted12">毛利对照：胜率 ${gWin.toFixed(1)}% / 均值 ${sgn2(gAvg)}</span>`:"";
   const ctl30=(STOP_ON()&&avg30!==null)
-    ?`<div><span class="k">对照·持满30个交易日（不设止盈）</span><b class="${avg30>0?"up":"down"}">${sgn2(avg30)}</b><span class="muted12">30.0 天 · 每持仓日 ${sgn(perDay30)}</span></div>`:"";
+    ?`<div><span class="k">对照·持满30个交易日（不设止盈 · 毛利）</span><b class="${avg30>0?"up":"down"}">${sgn2(avg30)}</b><span class="muted12">30.0 天 · 每持仓日 ${sgn(perDay30)}</span></div>`:"";
   const ctlOpen=open.length
     ?`<div><span class="k">未清仓浮动（按最新收盘）</span><b class="${openAvg>0?"up":"down"}">${sgn2(openAvg)}</b><span class="muted12">${open.length} 笔均值</span></div>`:"";
   const ctlExit=STOP_ON()
@@ -599,7 +753,7 @@ function renderStats(h,cap){
   $("stats").innerHTML=`
     <div><span class="k">命中信号</span><b>${n.toLocaleString()}</b> 条<span class="muted12">（已了结 ${done.length.toLocaleString()} / 未清仓 ${open.length.toLocaleString()}）</span></div>
     <div><span class="k">${kWin}</span><b class="${(ok/(vals.length||1))>=0.5?"up":"down"}">${vals.length?((ok/vals.length*100).toFixed(1)+"%"):"—"}</b><span class="muted12">${beTxt}</span></div>
-    <div><span class="k">${kAvg}</span><b class="${avg>0?"up":(avg<0?"down":"")}">${avg===null?"—":sgn2(avg)}</b><span class="muted12">${medTxt}</span></div>
+    <div><span class="k">${kAvg}</span><b class="${avg>0?"up":(avg<0?"down":"")}">${avg===null?"—":sgn2(avg)}</b><span class="muted12">${medTxt} ${grossTxt}</span></div>
     <div><span class="k">平均持仓 / 每持仓日</span><b>${days===null?"—":days.toFixed(1)+" 天"}</b><b class="${perDay>0?"up":(perDay<0?"down":"")}" style="margin-left:6px">${perDay===null?"—":sgn(perDay)+"/天"}</b></div>
     ${ctl30}${ctlOpen}
     <div><span class="k">最好 / 最差单笔</span><b>${best===null?"—":best.toFixed(2)+"%"} / ${worst===null?"—":worst.toFixed(2)+"%"}</b></div>
@@ -607,10 +761,102 @@ function renderStats(h,cap){
 }
 
 function initTblOnly(){
-  const b=$("tblonly"), r=document.querySelector(".right");
-  if(!b||!r) return;
-  b.onclick=()=>{ r.classList.toggle("hide"); b.textContent = r.classList.contains("hide") ? "显示图表" : "只看表格"; };
+  const b=$("tblonly"), f=$("cfloat");
+  if(!b||!f) return;
+  b.onclick=()=>{ f.classList.contains("on") ? closeFloat() : openFloat(); };
 }
+
+/* ===== 信号详情浮窗：点左侧行弹出，默认右上角，可拖动 / 关闭 ===== */
+let FLOAT_POS = null;
+function floatEl(){ return document.getElementById("cfloat"); }
+function floatTop(){
+  // 默认贴在筛选栏下方（滚动时筛选栏 sticky，位置不变）
+  const fl=document.querySelector(".filters");
+  const b=fl ? fl.getBoundingClientRect().bottom : 122;
+  return Math.max(64, Math.round(b) + 10);
+}
+function syncFloatBtn(){
+  const b=$("tblonly"), f=floatEl();
+  if (b && f) b.textContent = f.classList.contains("on") ? "隐藏图表" : "显示图表";
+}
+function openFloat(){
+  const f=floatEl(); if(!f) return;
+  f.classList.add("on");
+  // 上次拖到哪就还在哪；没拖过就回到 CSS 默认的右上角
+  if (FLOAT_POS){
+    const w=f.offsetWidth || 520;
+    const l=Math.max(8, Math.min(FLOAT_POS.left, innerWidth - w - 8));
+    const t=Math.max(8, Math.min(FLOAT_POS.top, innerHeight - 56));
+    f.style.left=l+"px"; f.style.right="auto"; f.style.top=t+"px";
+  } else {
+    f.style.left=""; f.style.right="24px"; f.style.top=floatTop()+"px";
+  }
+  syncFloatBtn();
+  setTimeout(()=>{ if (VIEW.code){ sizeCanvas(); if (VIEW.bars.length) draw(); } }, 0);
+}
+function closeFloat(){
+  const f=floatEl(); if(!f) return;
+  f.classList.remove("on");
+  VIEW.hover = -1;
+  syncFloatBtn();
+}
+(function bindFloat(){
+  const f=floatEl(), head=$("cfhead"), x=$("cclose");
+  if(!f||!head) return;
+  if (x) x.onclick = closeFloat;
+  let st=null;
+  head.addEventListener("pointerdown", e=>{
+    if (e.target.closest("button")) return;
+    const r=f.getBoundingClientRect();
+    st={x:e.clientX, y:e.clientY, l:r.left, t:r.top, w:r.width};
+    f.style.left=r.left+"px"; f.style.right="auto"; f.style.top=r.top+"px";
+    f.classList.add("dragging");
+    try{ head.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  head.addEventListener("pointermove", e=>{
+    if(!st) return;
+    const nx=Math.max(8, Math.min(st.l + e.clientX - st.x, innerWidth - st.w - 8));
+    const ny=Math.max(8, Math.min(st.t + e.clientY - st.y, innerHeight - 56));
+    f.style.left=nx+"px"; f.style.top=ny+"px";
+  });
+  const end=()=>{
+    if(!st) return; st=null;
+    f.classList.remove("dragging");
+    FLOAT_POS={left: parseFloat(f.style.left)||0, top: parseFloat(f.style.top)||0};
+  };
+  head.addEventListener("pointerup", end);
+  head.addEventListener("pointercancel", end);
+  head.addEventListener("dblclick", e=>{          // 双击标题栏：复位右上角
+    if (e.target.closest("button")) return;
+    FLOAT_POS=null; f.style.left=""; f.style.right="24px"; f.style.top=floatTop()+"px";
+  });
+  /* 信号抽屉：默认展开；收起后浮窗变窄，K 线占满，右侧留竖排拉手 */
+  const fold=$("sigfold"), handle=$("sighandle");
+  function setDrawer(open){
+    f.classList.toggle("sigcollapsed", !open);
+    if (fold) fold.textContent = open ? "收起 ▸" : "展开 ◂";
+    if (handle) handle.textContent = open ? "信号 ◂" : "信号 ▸";
+    // 宽度变了 → canvas 必须重算尺寸再重绘，否则 K 线被拉伸
+    requestAnimationFrame(()=>{
+      const w=f.offsetWidth||520;
+      // 展开后右边缘别超出屏幕（拖过之后是 left 定位，宽度变大会顶出去）
+      if (f.style.left && f.style.left !== ""){
+        const curL=parseFloat(f.style.left)||0;
+        f.style.left = Math.max(8, Math.min(curL, innerWidth - w - 8)) + "px";
+      }
+      if (VIEW.code){ sizeCanvas(); if (VIEW.bars.length) draw(); }
+    });
+  }
+  if (fold) fold.onclick = ()=>setDrawer(f.classList.contains("sigcollapsed"));
+  if (handle) handle.onclick = e=>{ e.stopPropagation(); setDrawer(true); };
+  document.addEventListener("keydown", e=>{
+    if (e.key !== "Escape") return;
+    const t=document.activeElement && document.activeElement.tagName;
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(t||"")) return;
+    if (f.classList.contains("on")) closeFloat();
+  });
+  syncFloatBtn();
+})();
 
 function syncCols(){
   const all = $("hzall").checked, cur = $("hsel").value;
@@ -635,18 +881,39 @@ function render(){
   $("tb").innerHTML = slice.map(r=>{
     const holdTxt = (r.amt===null && r.hd!=null) ? `<span class="hold">持${r.hd}日</span>` : "";
     // 出场那一格：持仓第 N 个交易日 → 「N-1 日%」列（0 日% 是建仓日收盘），
-    // 这一格就是出场当天的收盘价，用底色+角标标出来，右边的格子（出场之后）淡化
-    const exH = (r.exd != null && r.exw !== "持有中") ? r.exd - 1 : null;
-    // 只区分赚 / 亏：红=清仓赚钱，绿=清仓亏钱，不再按止盈/止损/到期分色
-    const exCls = exH == null ? "" : (r.ex > 0 ? "exc up" : (r.ex < 0 ? "exc down" : "exc"));
+    // 这一格就是出场当天的收盘价，用底色+角标标出来；出场之后的格子照常显示涨跌红绿
+    // 未清仓（持有中）也要标一格：框在「最新一个有数据的交易日」，
+    // 和已清仓行的出场框同一套样式，一眼看出这笔现在停在哪一天（以前这里什么都不画）
+    const isOpen = (r.exw === "持有中");
+    let lastH = -1;
+    if (isOpen){
+      for (let k = 30; k >= 0; k--){
+        const v = r["r"+k];
+        if (v !== null && v !== undefined){ lastH = k; break; }
+      }
+    }
+    let exH = null;
+    if (isOpen){
+      const byExd = (r.exd != null) ? r.exd - 1 : -1;
+      exH = (byExd >= 0 && r["r"+byExd] != null) ? byExd : lastH;
+    } else if (r.exd != null){
+      exH = r.exd - 1;
+    }
+    const exV = (exH == null) ? null : r["r"+exH];
+    // 只区分赚 / 亏：红=赚，绿=亏，不再按止盈/止损/到期分色；未清仓看「当前浮动」的正负
+    const exCls = (exV == null) ? "" : (exV > 0 ? "exc up" : (exV < 0 ? "exc down" : "exc"));
     const dcell = h => {
-      const isEx = h === exH, after = exH != null && h > exH;
-      const cls = isEx ? exCls : (after ? "after" : "");
-      const tip = isEx ? ` title="第${r.exd}个交易日清仓，${r.ex>0?"赚":"亏"} ${r.ex>0?"+":""}${r.ex}%（本格是清仓当日收盘）"` : "";
-      return `<td data-h="${h}"${cls?` class="${cls}"`:""}${tip}>${fmtPct(r["r"+h])}</td>`;
+      const isEx = h === exH;
+      let tip = "";
+      if (isEx){
+        tip = isOpen
+          ? ` title="持有中 · 第${r.exd != null ? r.exd : h + 1}个交易日${r.exdt ? "（" + r.exdt + " 最新收盘）" : ""}，当前浮动 ${exV > 0 ? "+" : ""}${exV == null ? "—" : exV}%（本格是最新一天的收盘）"`
+          : ` title="第${r.exd}个交易日清仓，${r.ex > 0 ? "赚" : "亏"} ${r.ex > 0 ? "+" : ""}${r.ex}%（本格是清仓当日收盘）"`;
+      }
+      return `<td data-h="${h}"${isEx?` class="${exCls}"`:""}${tip}>${fmtPct(r["r"+h])}</td>`;
     };
     return `<tr data-c="${r.c}" data-d="${r.d}">
-      <td class="l"><span class="nm" title="${(r.n||"").replace(/"/g,"")}">${r.n||""}</span></td><td class="l">${r.c}</td>
+      <td class="l"><span class="nm" title="${(r.n||r.c||"").replace(/"/g,"")}">${r.n || r.c || ""}</span></td><td class="l">${r.c}</td>
       <td>${r.d}</td><td>${r.e}</td>
       <td>${fmtNum(r.cl)}</td><td>${fmtNum(r.en,3)}</td>
       <td>${r.sh.toLocaleString()}</td>
@@ -654,6 +921,7 @@ function render(){
       ${Array.from({length:31},(_,h)=>dcell(h)).join("")}
       <td>${fmtAmt(r.amt)}</td>
       <td>${fmtPct(r.amtR)}</td>
+      <td>${fmtPct(r.namtR)}</td>
       <td>${r.flt===null?'<span class="na">—</span>':fmtAmt(r.flt)+holdTxt}</td>
       <td>${fmtPct(r.fltR)}</td>
       <td>${fmtPct(r.totR)}</td>
@@ -672,6 +940,7 @@ function render(){
     tr.onclick=()=>{
       document.querySelectorAll("#tb tr.sel").forEach(x=>x.classList.remove("sel"));
       tr.classList.add("sel");
+      openFloat();
       loadChart(tr.dataset.c, tr.dataset.d);
     };
   });
@@ -680,7 +949,7 @@ function render(){
 
 /* ================= Canvas K 线：价格 / 成交量 / MACD 三面板 ================= */
 const VIEW = {dx:0, fs:0, code:null, bars:[], marks:[], ma5:[], ma10:[], ma20:[], ma60:[], vma5:[],
-              dif:[], dea:[], macd:[], i0:0, span:180, active:0, hover:-1,
+              dif:[], dea:[], macd:[], i0:0, span:180, active:0, hover:-1, fitBox:false,
               drag:null, _map:null};
 const C_MA10 = "#7c3aed";
 const CH = 470;
@@ -763,37 +1032,71 @@ function draw(){
 
   const padL = 6, padR = 58, padT = 8, padB = 18, gap = 14, volH = 54, macdH = 78;
   const priceH = H - padT - padB - volH - macdH - gap * 2;
-  const i0 = clampI0(VIEW.i0, VIEW.span, bars.length);
-  const i1 = Math.min(bars.length, i0 + VIEW.span);
-  const bw = (W - padL - padR) / (i1 - i0);
+  // 右侧永远留出「未来 30 个交易日 + 4」的空槽：持仓窗固定 30 天，
+  // 最新一根 K 线不能贴边，否则 30 天窗口画不全（只能一天补一天地拖）。
+  const len = bars.length;
+  const i0 = clampI0(VIEW.i0, VIEW.span, len + FUT_PAD);
+  // 当前信号（止盈/止损/持仓窗都按它画），必须在算 i1 之前取到：
+  // 若持仓窗超出默认视野，就把右边界推开，保证 30 天一次看全。
+  const _act = VIEW.marks[VIEW.active];
+  const _arow = (_act && VIEW.code) ? (CURROW.get(VIEW.code + "|" + _act.t) || null) : null;
+  const _hasBox = !!(_arow && _arow.tpx != null && _arow.slx != null && _act.ei >= 0 && _arow.en > 0);
+  let i1 = Math.min(len + FUT_PAD, i0 + VIEW.span);
+  if (_arow && _act.ei >= 0){
+    const _need = Math.min(len + FUT_PAD, _act.ei + 32);
+    if (_need > i1) i1 = _need;
+  }
+  const iEnd = Math.min(i1, len);            // 真实 K 线的末位，之后的槽位是留给持仓窗的空白
+  const bw = (W - padL - padR) / Math.max(1, i1 - i0);
   const volTop = padT + priceH + gap;
   const macdTop = volTop + volH + gap;
 
   let lo = Infinity, hi = -Infinity, vmax = 0, mmax = 0;
-  for (let i = i0; i < i1; i++){
+  for (let i = i0; i < iEnd; i++){
     lo = Math.min(lo, bars[i][3]); hi = Math.max(hi, bars[i][2]);
     vmax = Math.max(vmax, bars[i][5]);
     mmax = Math.max(mmax, Math.abs(VIEW.dif[i] || 0), Math.abs(VIEW.dea[i] || 0), Math.abs(VIEW.macd[i] || 0));
   }
   // 均线只在「离价格不太远」时才计入纵轴范围：MA60 远离股价时（暴跌后抢反弹）
   // 若强行把它算进来，K 线会被压成一条线，止盈/止损框也就看不见了。
-  const _clo = lo, _chi = hi, _rng = Math.max(1e-6, _chi - _clo);
+  // 容差从「一整个振幅」收到「半个振幅」：均线离得再远就不参与定轴，
+  // 否则一段下跌趋势里的 MA60 会把纵轴往下拽一倍，K 线又被压成一条线。
+  const _clo = lo, _chi = hi, _rng = Math.max(1e-6, _chi - _clo) * 0.5;
   [VIEW.ma5, VIEW.ma10, VIEW.ma20, VIEW.ma60].forEach(ma => {
-    for (let i = i0; i < i1; i++){
+    for (let i = i0; i < iEnd; i++){
       const v = ma[i];
       if (v != null && v >= _clo - _rng && v <= _chi + _rng){ lo = Math.min(lo, v); hi = Math.max(hi, v); }
     }
   });
-  // 当前信号的止盈/止损价也要进价格区间，否则区间框会被裁到画布外
-  const _act = VIEW.marks[VIEW.active];
-  const _arow = (_act && VIEW.code) ? (CURROW.get(VIEW.code + "|" + _act.t) || null) : null;
-  const _hasBox = !!(_arow && _arow.tpx != null && _arow.slx != null && _act.ei >= 0 && _arow.en > 0);
-  let TB = null;
+  // 止盈/止损默认「不」参与纵轴：±8% / −15% 的框比屏幕上那几十根 K 线的振幅宽得多，
+  // 一旦算进去，横盘票的蜡烛会被压成一条线（用户 2026-12-05 反馈「看着很费劲」）。
+  // 需要看全框时点工具栏「含止盈止损」；跑出屏幕的价位改成贴边色带 + 文字提示。
+  let TB = null, TP_OUT = false, SL_OUT = false;
+  VIEW._boxHover = false;      // 每帧重置：没有持仓框或鼠标不在框上就不显示文字
   if (_hasBox){
-    [_arow.tpx, _arow.slx].forEach(p => { if (p > 0){ lo = Math.min(lo, p); hi = Math.max(hi, p); } });
+    if (VIEW.fitBox){
+      [_arow.tpx, _arow.slx].forEach(p => { if (p > 0){ lo = Math.min(lo, p); hi = Math.max(hi, p); } });
+    } else {
+      // 折中：止盈/止损「顺带」撑开轴可以，但最多撑到 1.7 倍。超过就是极窄区间的票
+      // （横盘几十天只动 1%），这时候优先保蜡烛可读，超出部分贴边标注。
+      const _base = Math.max(1e-6, hi - lo);
+      let _l = lo, _h = hi;
+      if (_arow.tpx > 0) _h = Math.max(_h, _arow.tpx);
+      if (_arow.slx > 0) _l = Math.min(_l, _arow.slx);
+      if (_h - _l <= _base * 1.7){ lo = _l; hi = _h; }
+    }
   }
-  if (!isFinite(lo) || !isFinite(hi) || hi <= lo){ lo = lo || 0; hi = (hi || 1) + 1; }
-  const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
+  if (!isFinite(lo) || !isFinite(hi) || hi <= lo){
+    // 视野整段落在「未来空槽」里（全是持仓窗、没有真实 K 线）：用最近一根的价格兜底
+    const nb = bars[Math.min(len - 1, Math.max(0, i0))] || null;
+    if (nb){ lo = nb[3]; hi = nb[2]; } else { lo = 0; hi = 1; }
+  }
+  // 上下各留 6%，并保证至少 0.2% 的绝对留白：极窄区间时不至于把一根影线拉满屏
+  const pad = Math.max((hi - lo) * 0.06, Math.abs(hi) * 0.002); lo -= pad; hi += pad;
+  if (_hasBox){
+    TP_OUT = _arow.tpx > hi;   // 止盈在屏幕上方之外
+    SL_OUT = _arow.slx < lo;   // 止损在屏幕下方之外
+  }
   if (!vmax) vmax = 1;
   if (!mmax) mmax = 1;
 
@@ -814,72 +1117,138 @@ function draw(){
   CTX.beginPath(); CTX.moveTo(padL, volTop - gap / 2); CTX.lineTo(W - padR, volTop - gap / 2); CTX.stroke();
   CTX.beginPath(); CTX.moveTo(padL, macdTop - gap / 2); CTX.lineTo(W - padR, macdTop - gap / 2); CTX.stroke();
 
-  // ---- 交易覆盖：入场点 / 止盈 / 止损 区间框（参考 TradingView 持仓框）----
-  // 收益区（入场→止盈）红、风险区（止损→入场）绿，越靠边界颜色越深；
-  // 区间宽度 = 入场日 → 出场日（还没出场就拉到右边界）。
+  // ---- 未来空槽：最后一根 K 线右侧留出的位置（持仓 30 天窗口要画到这里）----
+  if (i1 > len){
+    const xF = Math.max(padL, X(len - 1) + bw / 2);
+    CTX.fillStyle = "rgba(241,245,249,.75)";
+    CTX.fillRect(xF, padT, Math.max(1, W - padR - xF), macdTop + macdH - padT);
+    CTX.strokeStyle = "rgba(148,163,184,.55)"; CTX.setLineDash([2, 4]); CTX.lineWidth = 1;
+    CTX.beginPath(); CTX.moveTo(xF, padT); CTX.lineTo(xF, macdTop + macdH); CTX.stroke();
+    CTX.setLineDash([]);
+    CTX.font = "10px sans-serif"; CTX.fillStyle = "#94a3b8";
+    CTX.textAlign = "left"; CTX.textBaseline = "top";
+    CTX.fillText("持仓窗口预留", xF + 5, padT + 3);
+  }
+
+  // ---- 持仓两层色（照 TradingView 的 Long Position 工具）----
+  // 第 1 层「背色」：以建仓价为中线两块规整方框 —— 往上到止盈＝盈利区（红），
+  //   往下到止损＝亏损区（绿）。宽度**固定画满 30 个交易日**，提前清仓也照样铺到第 30 天，
+  //   这样止盈/止损的空间始终是完整一块，不会被提前清仓压窄。
+  //   红涨绿跌，与 K 线（C_UP 红 / C_DOWN 绿）同一套中国习惯配色。
+  // 第 2 层「价格色」：建仓价 ↔ 清仓价（还在持仓就用最新收盘价）之间再叠一层同色，
+  //   横向**只到清仓那天为止** —— 深浅差就是这笔实际走出来的盈亏，一眼看出停在哪。
   if (_hasBox){
     const en = _arow.en, tpx = _arow.tpx, slx = _arow.slx;
     const ei = _act.ei, xi = (_act.xi != null && _act.xi >= 0) ? _act.xi : -1;
-    const xa = Math.max(padL, Math.min(W - padR - 1, X(ei)));
-    // 最短 26px：只持有 1~2 天的交易也要看得见这个框
-    const xb = xi >= 0 ? Math.min(W - padR, Math.max(xa + 26, X(xi))) : (W - padR);
+    const winEnd = ei + HOLD_BARS;                            // 持仓窗口＝30 个交易日
     const yEn = Y(en), yTp = Y(tpx), ySl = Y(slx);
     const RR = (en > slx) ? (tpx - en) / (en - slx) : null;
+    const xa = Math.max(padL, X(ei));
+    const xbWin = Math.max(xa + 2, Math.min(W - padR, X(winEnd)));        // 背色：永远到第 30 天
+    const xbEx = (xi >= 0) ? Math.min(xbWin, Math.max(xa + 1, X(xi))) : null;  // 价格色：止于清仓日
 
-    // 收益区
-    let g = CTX.createLinearGradient(0, Math.min(yEn, yTp), 0, Math.max(yEn, yTp));
-    g.addColorStop(0, "rgba(224,72,58,.34)"); g.addColorStop(1, "rgba(224,72,58,.04)");
-    CTX.fillStyle = g;
-    CTX.fillRect(xa, Math.min(yEn, yTp), xb - xa, Math.abs(yTp - yEn));
-    // 风险区
-    g = CTX.createLinearGradient(0, Math.min(yEn, ySl), 0, Math.max(yEn, ySl));
-    g.addColorStop(0, "rgba(24,138,92,.04)"); g.addColorStop(1, "rgba(24,138,92,.34)");
-    CTX.fillStyle = g;
-    CTX.fillRect(xa, Math.min(yEn, ySl), xb - xa, Math.abs(ySl - yEn));
+    // 悬停才显示文字（参考 TradingView：不浮上去只留颜色）
+    VIEW._boxHover = (VIEW.mx >= 0 && VIEW.my >= 0
+                      && VIEW.mx >= xa - 8 && VIEW.mx <= xbWin + 8
+                      && VIEW.my >= padT - 6 && VIEW.my <= padT + priceH + 6);
 
-    // 边界线
-    CTX.lineWidth = 1.2;
-    CTX.strokeStyle = "#dc2626";
-    CTX.beginPath(); CTX.moveTo(xa, yTp); CTX.lineTo(xb, yTp); CTX.stroke();
-    CTX.strokeStyle = "#16a34a";
-    CTX.beginPath(); CTX.moveTo(xa, ySl); CTX.lineTo(xb, ySl); CTX.stroke();
-    CTX.strokeStyle = "rgba(37,99,235,.9)"; CTX.setLineDash([4, 3]);
-    CTX.beginPath(); CTX.moveTo(xa, yEn); CTX.lineTo(xb, yEn); CTX.stroke();
-    // 左右竖边：让整个框读起来是一个矩形
-    CTX.setLineDash([2, 3]); CTX.strokeStyle = "rgba(107,114,128,.55)";
-    CTX.beginPath(); CTX.moveTo(xa, Math.min(yTp, ySl)); CTX.lineTo(xa, Math.max(yTp, ySl)); CTX.stroke();
-    CTX.beginPath(); CTX.moveTo(xb, Math.min(yTp, ySl)); CTX.lineTo(xb, Math.max(yTp, ySl)); CTX.stroke();
-    // 止盈/止损向右延伸的点线，方便对着后面的走势看「还没到」
-    CTX.strokeStyle = "rgba(220,38,38,.45)"; CTX.setLineDash([1, 3]);
-    CTX.beginPath(); CTX.moveTo(xb, yTp); CTX.lineTo(W - padR, yTp); CTX.stroke();
-    CTX.strokeStyle = "rgba(22,163,74,.45)";
-    CTX.beginPath(); CTX.moveTo(xb, ySl); CTX.lineTo(W - padR, ySl); CTX.stroke();
+    // 一块区域 = 半透明填充 + 一圈细边（规整方框，不是逐日色块）
+    const zone = (yA, yB, fill, line) => {
+      const yTop = Math.max(padT, Math.min(yA, yB));
+      const yBot = Math.min(padT + priceH, Math.max(yA, yB));
+      const h = yBot - yTop;
+      if (!(h > 0.5) || !(xbWin > xa)) return;
+      CTX.fillStyle = fill; CTX.fillRect(xa, yTop, xbWin - xa, h);
+      CTX.strokeStyle = line; CTX.lineWidth = 1;
+      CTX.strokeRect(xa + 0.5, yTop + 0.5, Math.max(1, xbWin - xa - 1), Math.max(1, h - 1));
+    };
+    // 第 1 层：盈利区（红）/ 亏损区（绿）—— 红涨绿跌，跟 K 线一致。
+    // 价位跑到图外时整片会铺满半屏，把透明度再压一档，别盖住蜡烛
+    const _dim = (TP_OUT || SL_OUT) ? 0.6 : 1;
+    zone(yTp, yEn, `rgba(220,38,38,${(0.15 * _dim).toFixed(3)})`, `rgba(220,38,38,${(0.34 * _dim).toFixed(3)})`);
+    zone(yEn, ySl, `rgba(22,163,74,${(0.14 * _dim).toFixed(3)})`, `rgba(22,163,74,${(0.32 * _dim).toFixed(3)})`);
+
+    // 止盈/止损在屏幕外：贴一条边线 + 一句「图外」，不然框被裁掉会以为价位就在边上
+    const edgeTag = (y, txt, color, atTop) => {
+      const ex = Math.min(W - padR - 2, xbWin);
+      CTX.font = "bold 10px sans-serif"; CTX.textAlign = "right"; CTX.textBaseline = "middle";
+      const tw = CTX.measureText(txt).width + 10;
+      CTX.fillStyle = "rgba(255,255,255,.92)"; CTX.fillRect(ex - tw, y - 7, tw, 14);
+      CTX.fillStyle = color; CTX.fillText(txt, ex - 4, y);
+      CTX.fillRect(xa, atTop ? padT : padT + priceH - 2.5, Math.max(1, ex - xa), 2.5);
+    };
+    if (TP_OUT) edgeTag(padT + 9, `止盈 ${tpx.toFixed(2)} ↑ 图外`, "#dc2626", true);
+    if (SL_OUT) edgeTag(padT + priceH - 9, `止损 ${slx.toFixed(2)} ↓ 图外`, "#16a34a", false);
+
+    // 第 2 层：建仓价 ↔ 清仓价（持仓中＝最新价）之间的同色加深带，只画到清仓日
+    let lastK = Math.min(len - 1, winEnd);
+    if (xi >= 0) lastK = Math.min(lastK, xi);
+    if (lastK < ei) lastK = -1;
+    const curC = lastK >= 0 ? bars[lastK][4] : null;
+    const curR = curC != null ? (curC / en - 1) * 100 : null;
+    const xB2 = (xbEx != null) ? xbEx : xbWin;                 // 价格色的右边界
+    if (curC != null){
+      const yP = Y(curC);
+      const xP = Math.min(xB2, X(lastK) + bw * 0.5);
+      if (xP > xa){
+        // 赚＝红加深、亏＝绿加深（比第 1 层深一档，两层叠出深浅）
+        CTX.fillStyle = curC >= en ? "rgba(220,38,38,.28)" : "rgba(22,163,74,.26)";
+        CTX.fillRect(xa, Math.min(yEn, yP), xP - xa, Math.abs(yP - yEn));
+        CTX.strokeStyle = curC >= en ? "rgba(220,38,38,.80)" : "rgba(22,163,74,.80)";
+        CTX.lineWidth = 1.2;
+        CTX.beginPath(); CTX.moveTo(xa, yP); CTX.lineTo(xP, yP); CTX.stroke();
+        // 清仓点 / 最新点：空心圆（和 TradingView 一致）
+        CTX.beginPath(); CTX.arc(xP, yP, 4, 0, Math.PI * 2);
+        CTX.fillStyle = "#ffffff"; CTX.fill();
+        CTX.strokeStyle = "#2a62ff"; CTX.lineWidth = 1.6; CTX.stroke();
+      }
+    }
+
+    // 建仓价：蓝色虚线贯穿整个 30 天框
+    CTX.strokeStyle = "rgba(37,99,235,.85)"; CTX.lineWidth = 1; CTX.setLineDash([4, 3]);
+    CTX.beginPath(); CTX.moveTo(xa, yEn); CTX.lineTo(xbWin, yEn); CTX.stroke();
     CTX.setLineDash([]);
 
-    // 入场点：空心圆（与 TradingView 一致）
+    // 第 30 天（窗口尽头）：虚线，永远画 —— 背色的完整性靠它
+    CTX.strokeStyle = "rgba(100,116,139,.35)"; CTX.setLineDash([3, 3]);
+    CTX.beginPath(); CTX.moveTo(xbWin, padT); CTX.lineTo(xbWin, padT + priceH); CTX.stroke();
+    CTX.setLineDash([]);
+
+    // 清仓日：实线 + 顶端三角（价格色就停在这条线；框本身继续到第 30 天）
+    if (xbEx != null){
+      CTX.strokeStyle = "rgba(51,65,85,.55)"; CTX.lineWidth = 1.2;
+      CTX.beginPath(); CTX.moveTo(xbEx, padT); CTX.lineTo(xbEx, padT + priceH); CTX.stroke();
+      CTX.fillStyle = "rgba(51,65,85,.65)";
+      CTX.beginPath(); CTX.moveTo(xbEx - 4, padT); CTX.lineTo(xbEx + 4, padT); CTX.lineTo(xbEx, padT + 6); CTX.closePath(); CTX.fill();
+    }
+
+    // 建仓点：空心圆
     CTX.beginPath(); CTX.arc(xa, yEn, 4.5, 0, Math.PI * 2);
     CTX.fillStyle = "#ffffff"; CTX.fill();
-    CTX.strokeStyle = "#2563eb"; CTX.lineWidth = 1.8; CTX.stroke();
+    CTX.strokeStyle = "#2a62ff"; CTX.lineWidth = 1.8; CTX.stroke();
 
     // 标签留到 K 线之后画（否则会被蜡烛盖住），这里只把几何信息存起来
     const ptxt = v => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
     const tP = _arow.tpp != null ? _arow.tpp : (tpx / en - 1) * 100;
     const sP = _arow.slp != null ? _arow.slp : (slx / en - 1) * 100;
-    TB = {xa, xb, yEn, yTp, ySl, en, tpx, slx, RR,
+    const closed = (xi >= 0 && lastK >= 0);
+    const holdDays = (lastK >= 0 && ei >= 0) ? (lastK - ei) : null;
+    TB = {xa, xb: xbWin, xbEx, xbWin, yEn, yTp, ySl, en, tpx, slx, RR, curC, curR, curK: lastK,
+          xi, closed, holdDays,
           tTxt: `止盈 ${tpx.toFixed(2)}（${ptxt(tP)}）`,
           sTxt: `止损 ${slx.toFixed(2)}（${ptxt(sP)}）`,
-          eTxt: `开仓 ${en.toFixed(2)}` + (RR != null ? ` · 盈亏比 1:${RR.toFixed(1)}` : "")};
+          eTxt: `开仓 ${en.toFixed(2)}` + (RR != null ? ` · 盈亏比 ${RR.toFixed(2)}:1` : "")};
   }
 
   // ---- 成交量 ----
-  for (let i = i0; i < i1; i++){
+  for (let i = i0; i < iEnd; i++){
     const b = bars[i], h = (b[5] / vmax) * volH, x = X(i);
     CTX.fillStyle = b[4] >= b[1] ? "rgba(224,72,58,.28)" : "rgba(24,138,92,.28)";
     CTX.fillRect(x - bw * 0.32, volTop + volH - h, Math.max(1, bw * 0.64), h);
   }
   CTX.strokeStyle = "#f59e0b"; CTX.lineWidth = 1; CTX.beginPath();
   let started = false;
-  for (let i = i0; i < i1; i++){
+  for (let i = i0; i < iEnd; i++){
     const v = VIEW.vma5[i]; if (v == null) continue;
     const x = X(i), y = Yv(v);
     if (!started){ CTX.moveTo(x, y); started = true; } else CTX.lineTo(x, y);
@@ -888,7 +1257,7 @@ function draw(){
 
   // ---- 价格 K 线 ----
   const bodyW = Math.max(1, Math.min(bw * 0.66, 14));
-  for (let i = i0; i < i1; i++){
+  for (let i = i0; i < iEnd; i++){
     const b = bars[i], up = b[4] >= b[1], col = up ? C_UP : C_DOWN, x = X(i);
     CTX.strokeStyle = col; CTX.lineWidth = Math.max(1, Math.min(bw * 0.12, 1.4));
     CTX.beginPath(); CTX.moveTo(x, Y(b[2])); CTX.lineTo(x, Y(b[3])); CTX.stroke();
@@ -898,8 +1267,10 @@ function draw(){
   [[VIEW.ma5, C_MA5], [VIEW.ma10, C_MA10], [VIEW.ma20, C_MA20], [VIEW.ma60, C_MA60]].forEach(([ma, c]) => {
     CTX.strokeStyle = c; CTX.lineWidth = 1.1; CTX.beginPath();
     let st = false;
-    for (let i = i0; i < i1; i++){
-      const v = ma[i]; if (v == null) continue;
+    for (let i = i0; i < iEnd; i++){
+      const v = ma[i];
+      // 出界就断线，不要画成一条穿屏的斜线（以前 MA60 从画布顶上一路斜着插进来）
+      if (v == null || v < lo || v > hi){ st = false; continue; }
       const x = X(i), y = Y(v);
       if (!st){ CTX.moveTo(x, y); st = true; } else CTX.lineTo(x, y);
     }
@@ -907,9 +1278,13 @@ function draw(){
   });
 
   // ---- 交易覆盖的标签（K 线之后画，避免被蜡烛盖住）----
+  // 小窗口里三个胶囊会互相压住，改成窗口左上角一张竖排信息卡：止盈 / 开仓 / 止损 / 现价。
   if (TB){
-    const {xa, xb, yEn, yTp, ySl, en, tpx, slx, tTxt, sTxt, eTxt} = TB;
-    // 右侧价格轴色块
+    const {xa, xb, yEn, yTp, ySl, en, tpx, slx, RR, curC, curR, closed, holdDays} = TB;
+    const ptxt = v => (v > 0 ? "+" : "") + v.toFixed(1) + "%";
+    const tP = _arow.tpp != null ? _arow.tpp : (tpx / en - 1) * 100;
+    const sP = _arow.slp != null ? _arow.slp : (slx / en - 1) * 100;
+    // 右侧价格轴：三档价位色块
     const axisTag = (y, txt, bg) => {
       CTX.font = "bold 10px sans-serif";
       const tw = Math.min(padR - 4, CTX.measureText(txt).width + 8);
@@ -918,53 +1293,43 @@ function draw(){
       CTX.fillStyle = "#fff"; CTX.textAlign = "left"; CTX.textBaseline = "middle";
       CTX.fillText(txt, W - padR + 5, y);
     };
-    axisTag(yTp, tpx.toFixed(2), "#dc2626");
-    axisTag(ySl, slx.toFixed(2), "#16a34a");
+    if (VIEW._boxHover){
+    if (!TP_OUT) axisTag(yTp, tpx.toFixed(2), "#dc2626");
+    if (!SL_OUT) axisTag(ySl, slx.toFixed(2), "#16a34a");
     if (Math.abs(yEn - yTp) > 15 && Math.abs(yEn - ySl) > 15) axisTag(yEn, en.toFixed(2), "#2563eb");
+    }
 
-    const pill = (px, py, txt, bg) => {
-      CTX.font = "bold 10px sans-serif";
-      const w = CTX.measureText(txt).width + 10, h = 15;
-      const x = Math.max(padL, Math.min(W - padR - w - 2, px));
-      CTX.fillStyle = bg;
-      if (CTX.roundRect){ CTX.beginPath(); CTX.roundRect(x, py - h / 2, w, h, 3); CTX.fill(); }
-      else CTX.fillRect(x, py - h / 2, w, h);
-      CTX.fillStyle = "#fff"; CTX.textAlign = "left"; CTX.textBaseline = "middle";
-      CTX.fillText(txt, x + 5, py + 0.5);
-    };
-
-    if (Math.abs(ySl - yTp) >= 64){
-      // 区间够高：标签贴着各自的线
-      pill(xa + 10, yTp - 12, tTxt, "#dc2626");
-      pill(xa + 10, ySl + 12, sTxt, "#16a34a");
-      if (Math.abs(yEn - yTp) > 20 && Math.abs(ySl - yEn) > 20) pill(xa + 10, yEn, eTxt, "rgba(37,99,235,.92)");
-    } else {
-      // 区间被压扁（1~3 天的短打 / 视野内均线拉得很开）：改成一块竖排信息卡，避免文字互相压住
-      const rows = [[tTxt, "#dc2626"], [eTxt, "#2563eb"], [sTxt, "#16a34a"]];
-      CTX.font = "bold 10px sans-serif";
-      const w = Math.max(...rows.map(r => CTX.measureText(r[0]).width)) + 18;
-      const h = rows.length * 14 + 8;
-      const x = Math.max(padL, Math.min(W - padR - w - 2, xa + 4));
-      // 优先放在框的上方；上方没地方就放框的下方
-      let y = Math.min(yTp, ySl) - h - 6;
-      if (y < padT + 2) y = Math.min(padT + priceH - h - 2, Math.max(yTp, ySl) + 6);
-      CTX.fillStyle = "rgba(255,255,255,.96)"; CTX.strokeStyle = "#d6dbe6"; CTX.lineWidth = 1;
-      if (CTX.roundRect){ CTX.beginPath(); CTX.roundRect(x, y, w, h, 4); CTX.fill(); CTX.stroke(); }
-      else { CTX.fillRect(x, y, w, h); CTX.strokeRect(x, y, w, h); }
-      rows.forEach((r, i) => {
-        const cy = y + 4 + 14 * i + 7;
-        CTX.fillStyle = r[1];
-        CTX.beginPath(); CTX.arc(x + 8, cy, 3, 0, Math.PI * 2); CTX.fill();
-        CTX.fillStyle = "#111827"; CTX.textAlign = "left"; CTX.textBaseline = "middle";
-        CTX.fillText(r[0], x + 15, cy);
-      });
+    if (VIEW._boxHover){
+    const rows = [[`止盈 ${tpx.toFixed(2)}（${ptxt(tP)}）`, "#dc2626"]];
+    rows.push([`开仓 ${en.toFixed(2)}` + (RR != null ? ` · 盈亏比 ${RR.toFixed(2)}:1` : ""), "#2563eb"]);
+    rows.push([`止损 ${slx.toFixed(2)}（${ptxt(sP)}）`, "#16a34a"]);
+    if (curC != null && curR != null){
+      const tag = closed ? "清仓" : "现价";
+      const dd = (closed && holdDays != null && holdDays > 0) ? ` · 持 ${holdDays} 日` : "";
+      rows.push([`${tag} ${curC.toFixed(2)}（${curR > 0 ? "+" : ""}${curR.toFixed(1)}%）${dd}`, curR >= 0 ? "#dc2626" : "#16a34a"]);
+    }
+    CTX.font = "bold 10.5px sans-serif";
+    const cw = Math.max(...rows.map(r => CTX.measureText(r[0]).width)) + 22;
+    const chh = rows.length * 14 + 8;
+    const cx = Math.max(padL + 2, Math.min(W - padR - cw - 4, xa + 8));
+    const cy = padT + 4;
+    CTX.fillStyle = "rgba(255,255,255,.94)"; CTX.strokeStyle = "#d6dbe6"; CTX.lineWidth = 1;
+    if (CTX.roundRect){ CTX.beginPath(); CTX.roundRect(cx, cy, cw, chh, 4); CTX.fill(); CTX.stroke(); }
+    else { CTX.fillRect(cx, cy, cw, chh); CTX.strokeRect(cx, cy, cw, chh); }
+    rows.forEach((r, i) => {
+      const yy = cy + 4 + 14 * i + 7;
+      CTX.fillStyle = r[1];
+      CTX.beginPath(); CTX.arc(cx + 8, yy, 3, 0, Math.PI * 2); CTX.fill();
+      CTX.fillStyle = "#111827"; CTX.textAlign = "left"; CTX.textBaseline = "middle";
+      CTX.fillText(r[0], cx + 15, yy);
+    });
     }
   }
 
   // ---- MACD 面板 ----
   const y0 = Ym(0);
   CTX.strokeStyle = "#d6dbe6"; CTX.beginPath(); CTX.moveTo(padL, y0); CTX.lineTo(W - padR, y0); CTX.stroke();
-  for (let i = i0; i < i1; i++){
+  for (let i = i0; i < iEnd; i++){
     const v = VIEW.macd[i] || 0, x = X(i);
     CTX.fillStyle = v >= 0 ? "rgba(224,72,58,.55)" : "rgba(24,138,92,.55)";
     const yTop = Math.min(y0, Ym(v)), hh = Math.max(1, Math.abs(Ym(v) - y0));
@@ -973,7 +1338,7 @@ function draw(){
   [[VIEW.dif, "#2563eb"], [VIEW.dea, "#f59e0b"]].forEach(([arr, c]) => {
     CTX.strokeStyle = c; CTX.lineWidth = 1.1; CTX.beginPath();
     let st = false;
-    for (let i = i0; i < i1; i++){
+    for (let i = i0; i < iEnd; i++){
       const v = arr[i]; if (v == null) continue;
       const x = X(i), y = Ym(v);
       if (!st){ CTX.moveTo(x, y); st = true; } else CTX.lineTo(x, y);
@@ -987,11 +1352,11 @@ function draw(){
 
   // ---- 日期轴：按可见跨度自动分级（日 / 周 / 月 / 季 / 年） ----
   CTX.textAlign = "center"; CTX.textBaseline = "alphabetic";
-  const _n = Math.max(1, i1 - i0);
+  const _n = Math.max(1, iEnd - i0);
   const _mode = _n <= 12 ? "day" : (_n <= 45 ? "week" : (_n <= 200 ? "month" : (_n <= 800 ? "quarter" : "year")));
   const _lab = [];
   let _lastD = 0;                      // 上一个标签的时间戳（周模式用）
-  for (let i = Math.max(1, i0); i < i1; i++){
+  for (let i = Math.max(1, i0); i < iEnd; i++){
     const d0 = bars[i - 1][0], d1 = bars[i][0];
     const y0 = d0.slice(0, 4), m0 = d0.slice(5, 7), y1 = d1.slice(0, 4), m1 = d1.slice(5, 7);
     const t1 = new Date(d1).getTime();
@@ -1028,7 +1393,7 @@ function draw(){
   });
   // 跨年标记始终显示（哪怕当前是月/周模式）
   if (_mode !== "year"){
-    for (let i = Math.max(1, i0); i < i1; i++){
+    for (let i = Math.max(1, i0); i < iEnd; i++){
       if (bars[i - 1][0].slice(0, 4) === bars[i][0].slice(0, 4)) continue;
       const x = X(i);
       if (x < padL || x > W - padR) continue;
@@ -1047,7 +1412,7 @@ function draw(){
     CTX.closePath(); CTX.fill();
     if (isActive){
       CTX.font = "11px sans-serif"; CTX.textAlign = "center"; CTX.textBaseline = "bottom";
-      const label = m.lbl || (m.x.split(" · ")[0] + " · " + m.s + "分");
+      const label = m.lbl || (m.x.split(" · ")[0] + " · " + (Math.round(+m.s * 10) / 10) + "分");
       const lx = Math.max(56, Math.min(W - 64, x)), lw = CTX.measureText(label).width;
       CTX.fillStyle = "rgba(255,255,255,.86)"; CTX.fillRect(lx - lw / 2 - 3, top - 30, lw + 6, 14);
       CTX.fillStyle = "#92400e";
@@ -1080,7 +1445,8 @@ function draw(){
         const row = CURROW.get(VIEW.code + "|" + m.t) || null;
         const tag = m.xw + (row && row.ex != null ? ` ${row.ex > 0 ? "+" : ""}${row.ex.toFixed(2)}%` : "");
         // 有区间框时，出场文字放到价格面板顶部（底部要留给止损标签）
-        const ty = (_hasBox && m === _act) ? (padT + 4) : (yx + 8);
+        // 有信息卡时，出场文字放到价格面板底部，避免和卡片抢左上角
+        const ty = (_hasBox && m === _act && VIEW._boxHover) ? (padT + priceH - 16) : (yx + 8);
         const tw = CTX.measureText(tag).width;
         const tx = Math.max(padL + 2, Math.min(W - padR - tw - 2, xx - tw / 2));
         CTX.fillStyle = "rgba(255,255,255,.88)"; CTX.fillRect(tx - 3, ty - 1, tw + 6, 14);
@@ -1109,8 +1475,8 @@ function draw(){
 
 /* 以 anchor（K 线序号，可为小数）为锚点缩放：缩放前后该点停在原地 */
 function zoomAt(anchor, factor){
-  const len = VIEW.bars.length;
-  if (!len) return;
+  const len = VIEW.bars.length + FUT_PAD;   // 右侧空槽也算进可滚动范围
+  if (!VIEW.bars.length) return;
   const span = Math.max(30, Math.min(len, Math.round(VIEW.span * factor)));
   if (span === VIEW.span) return;
   const rel = Math.max(0, Math.min(1, (anchor - VIEW.i0) / VIEW.span));
@@ -1118,7 +1484,7 @@ function zoomAt(anchor, factor){
   VIEW.dx = 0;
   VIEW.i0 = clampI0(Math.round(anchor - rel * span), span, len);
   if (VIEW.hover >= 0 && (VIEW.hover < VIEW.i0 || VIEW.hover >= VIEW.i0 + VIEW.span)){
-    VIEW.hover = Math.min(len - 1, Math.max(0, Math.round(anchor)));
+    VIEW.hover = Math.min(VIEW.bars.length - 1, Math.max(0, Math.round(anchor)));
   }
   draw();
 }
@@ -1134,20 +1500,21 @@ function zoomAnchor(){
 
 function fitSignal(){
   if (!VIEW.bars.length) return;
+  const vlen = VIEW.bars.length + FUT_PAD;
   const m = VIEW.marks[VIEW.active];
-  let span = Math.min(180, VIEW.bars.length);
+  let span = Math.min(180, vlen);
   let center = m ? m.i : VIEW.bars.length - 1;
   let ratio = 0.62;
-  // 有止盈/止损区间框时，按持仓长度收窄视野，否则 1~2 天的交易只有几像素宽看不见
+  // 有持仓窗时按 30 天窗口取景：信号在最左边，右边留够 30 天（含未来空槽）
   if (m && m.ei != null && m.ei >= 0){
-    const xi = (m.xi != null && m.xi >= 0) ? m.xi : m.ei;
-    const hold = Math.max(0, xi - m.ei);
-    span = Math.max(45, Math.min(180, hold * 6 + 40));
-    center = Math.round((m.ei + xi) / 2);
+    const winEnd = m.ei + HOLD_BARS;
+    span = Math.max(60, Math.min(180, HOLD_BARS + 40));
+    center = m.ei + Math.round(HOLD_BARS / 2);
     ratio = 0.5;
+    if (m.xi != null && m.xi >= 0 && m.xi < winEnd) center = Math.round((m.ei + m.xi) / 2);
   }
-  VIEW.span = Math.min(span, VIEW.bars.length);
-  VIEW.i0 = clampI0(center - Math.round(VIEW.span * ratio), VIEW.span, VIEW.bars.length);
+  VIEW.span = Math.min(span, vlen);
+  VIEW.i0 = clampI0(center - Math.round(VIEW.span * ratio), VIEW.span, vlen);
   draw();
 }
 
@@ -1157,7 +1524,7 @@ function selectSignal(k, syncList){
   const m = VIEW.marks[VIEW.active], span = VIEW.span;
   const lo = VIEW.i0, hi = VIEW.i0 + span;
   if (m.i < lo + span * 0.05 || m.i > hi - span * 0.05){
-    VIEW.i0 = clampI0(m.i - Math.round(span * 0.62), span, VIEW.bars.length);
+    VIEW.i0 = clampI0(m.i - Math.round(span * 0.62), span, VIEW.bars.length + FUT_PAD);
     VIEW.dx = 0;
   }
   draw();
@@ -1192,7 +1559,7 @@ function gotoSig(k){
   VIEW.active = Math.max(0, Math.min(VIEW.marks.length - 1, k));
   const m = VIEW.marks[VIEW.active];
   const span = Math.min(VIEW.span, VIEW.bars.length);
-  VIEW.i0 = clampI0(m.i - Math.round(span * 0.62), span, VIEW.bars.length);
+  VIEW.i0 = clampI0(m.i - Math.round(span * 0.62), span, VIEW.bars.length + FUT_PAD);
   VIEW.span = span;
   draw(); renderInfo();
 }
@@ -1240,20 +1607,33 @@ function loadSymbolScript(code){
   return p;
 }
 
+/* 信号抽屉三层折叠状态：异步加载条件表会重渲染 renderInfo，记住用户点过的展开/收起
+   snap 已按用户要求移到 K 线图下方常驻展示，故不再有折叠态 */
+const SIGFOLD = {cond:false, target:false, result:false};   // false=展开，true=收起
+function toggleSigSec(key, el){
+  SIGFOLD[key] = !SIGFOLD[key];
+  el.parentElement.classList.toggle("closed", SIGFOLD[key]);
+  const x = el.querySelector(".sigsec-x");
+  if (x) x.textContent = x.dataset.sub + (SIGFOLD[key] ? " ▸" : " ▾");
+}
+function sigSec(key, title, sub, body){
+  const c = SIGFOLD[key] ? " closed" : "";
+  return `<section class="sigsec${c}"><div class="sigsec-h" onclick="toggleSigSec('${key}',this)">`
+       + `<span class="sigsec-t">${title}</span>`
+       + `<span class="sigsec-x" data-sub="${sub}">${sub} ${SIGFOLD[key] ? "▸" : "▾"}</span></div>`
+       + `<div class="sigsec-b">${body}</div></section>`;
+}
+
 function renderInfo(){
   const m = VIEW.marks[VIEW.active];
   if (!m) return;
   const rec = RAW.find(r => r.c === VIEW.code && r.d === m.t);
-  if (!rec){ $("cinfo").innerHTML = ""; return; }
+  if (!rec){ $("cinfo").innerHTML = ""; $("chartsnap").innerHTML = ""; return; }
   const i = m.i;
   const amt = v => v === null ? "—" : `<b class="${v > 0 ? 'up' : (v < 0 ? 'down' : '')}">${v > 0 ? '+' : ''}${v.toFixed(2)}%</b>`;
   const n2 = v => v === null || v === undefined ? "—" : v.toFixed(2);
-  $("cinfo").innerHTML = `
-    <h3>${rec.c} <span style="font-weight:400;color:#6b7280">${rec.n || ""}</span>
-      <span style="float:right;font-size:12px;color:#6b7280">信号 ${VIEW.active + 1} / ${VIEW.marks.length}</span></h3>
-    <div><span class="tag">触发：${rec.tp}</span><span class="tag">信号日 ${rec.d}</span>
-      <span class="tag">建仓 ${rec.e} @ ${rec.en ?? "—"}</span>${rec.s == null ? "" : `<span class="tag">总分 ${rec.s}</span>`}</div>
-    <div class="grid">
+  /* 当天信号日快照 → K 线图下方常驻（用户要求：别塞进右侧抽屉） */
+  $("chartsnap").innerHTML = `<h4>当天信号日快照 <span>触发当时取值 · ${rec.c} ${rec.d}</span></h4><div class="grid">
       <span>信号日收盘 <b>${fmtNum(rec.cl)}</b></span>
       <span>当日涨幅 <b>${rec.pc > 0 ? "+" : ""}${rec.pc}%</b></span>
       <span>量比 <b>${rec.vr}</b></span>
@@ -1266,19 +1646,119 @@ function renderInfo(){
       <span>1日 <b>${amt(rec.r1)}</b></span>
       <span>5日 <b>${amt(rec.r5)}</b></span>
       <span>30日 <b>${amt(rec.r30)}</b></span>
-    </div>
-    ${(rec.tpx != null || rec.exw) ? `<div class="grid" style="margin-top:6px;border-top:1px dashed #e5e7eb;padding-top:6px">
-      <span>止盈价 <b class="up">${rec.tpx ?? "—"}</b>${rec.tpp != null ? `（${rec.tpp > 0 ? "+" : ""}${rec.tpp}%）` : ""}</span>
-      <span>止损价 <b class="down">${rec.slx ?? "—"}</b>${rec.slp != null ? `（${rec.slp}%）` : ""}</span>
+    </div>`;
+  /* 右侧抽屉 = 限号/选股规则产生的东西：①目标价 ②触发条件 ③交易结果（目标价放第一层，打开即见） */
+  const rr = (rec.tpx != null && rec.slx != null && rec.en > rec.slx)
+    ? ((rec.tpx - rec.en) / (rec.en - rec.slx)).toFixed(1) : null;
+  const target = (rec.tpx != null || rec.slx != null)
+    ? `<div class="grid">
+      <span>目标盈利价 <b class="up">${fmtNum(rec.tpx, 3)}</b>${rec.tpp != null ? `（${rec.tpp > 0 ? "+" : ""}${rec.tpp}%）` : ""}</span>
+      <span>目标亏损价 <b class="down">${fmtNum(rec.slx, 3)}</b>${rec.slp != null ? `（${rec.slp}%）` : ""}</span>
+      <span>建仓价 <b>${fmtNum(rec.en, 3)}</b></span>
+      <span>盈亏比 <b>${rr != null ? "1 : " + rr : "—"}</b></span>
+    </div><div class="cnote">按建仓价 × 出场规则定价：${EXIT_RULE()}</div>` : "";
+  const result = (rec.exw)
+    ? `<div class="grid">
       <span>清仓 <b class="${rec.ex > 0 ? "up" : (rec.ex < 0 ? "down" : "")}">${rec.exw === "持有中" ? "持有中" : (rec.exd ? `第 ${rec.exd} 日 · ${rec.ex > 0 ? "赚" : (rec.ex < 0 ? "亏" : "平")}` : "—")}</b></span>
       <span>清仓日 <b>${rec.exdt || "—"}</b></span>
       <span>清仓收益 <b class="${rec.ex > 0 ? "up" : (rec.ex < 0 ? "down" : "")}">${rec.ex != null ? (rec.ex > 0 ? "+" : "") + rec.ex + "%" : "—"}</b></span>
-      <span>盈亏比 <b>${(rec.tpx != null && rec.slx != null && rec.en > rec.slx) ? "1 : " + ((rec.tpx - rec.en) / (rec.en - rec.slx)).toFixed(1) : "—"}</b></span>
       <span>策略 <b>${rec.stg === "rebound" ? "弱市反弹" : "趋势"}</b></span>
-    </div>` : ""}`;
+    </div>` : "";
+  $("cinfo").innerHTML = `
+    <h3>${rec.c} <span style="font-weight:400;color:#6b7280">${rec.n || ""}</span>
+      <span style="float:right;font-size:12px;color:#6b7280">信号 ${VIEW.active + 1} / ${VIEW.marks.length} · 鼠标移到图上持仓框可看价位</span></h3>
+    <div><span class="tag">触发：${rec.tp}</span><span class="tag">信号日 ${rec.d}</span>
+      <span class="tag">建仓 ${rec.e} @ ${rec.en ?? "—"}</span>${rec.s == null ? "" : `<span class="tag">总分 ${rec.s}</span>`}</div>
+    ${target ? sigSec("target", "① 目标盈利价 / 目标亏损价", "建仓价定价", target) : ""}
+    ${sigSec("cond", "② 触发条件", "限号规则核对", condHtml(rec))}
+    ${result ? sigSec("result", "③ 交易结果", "出场 / 收益", result) : ""}`;
+}
+
+/* ── 触发条件复核：把回测时落库的条件快照渲染成核对表（2026-12-05） ── */
+const _condState = {};   // key: 0 未加载 / 1 加载中 / 2 已完成（按策略懒加载）
+function fmtCondVal(f, v){
+  if (f === "judge") return "已通过 · 回测判定";
+  if (f === "pass") return "已通过";
+  if (v === null || v === undefined) return "—";
+  if (f === "mkt") return `等权 ${v[0] ? "弱" : "非弱"} · SPY ${v[1] ? "弱" : "非弱"}`;
+  if (f === "pct1" || f === "pct2" || f === "dm2" || f === "g6") return `${v}%`;
+  if (f === "usd") return `$${v}`;
+  if (f === "m") return `$${v}M`;
+  if (f === "wan") return `${v} 万美元`;
+  if (f === "int") return `${v}`;
+  if (f === "bool") return v ? "是" : "否";
+  if (f === "rank") return `第 ${v} 名`;
+  if (f === "vr") return `量比 ${v}`;
+  if (f === "score") return `${v} 分`;
+  if (f === "sc") return `${v[0]} / ${v[1]} 分`;
+  if (f === "days") return `${v[0]} / ${v[1]} 天`;
+  if (f === "tpair") return `+${v[0]}% / ${v[1]}%`;
+  if (f === "g6pair") return `收盘 $${v[0]} · 60日 ${v[1]}%`;
+  if (f === "pair") return `20日 ${v[0]}% · RSI ${v[1]}`;
+  if (f === "form") return `下影 ${v[0]}（需≥0.40）· 吞没 ${v[1] ? "是" : "否"} · 站回下轨 ${v[2] ? "是" : "否"}`;
+  if (f === "vol") return `今日 ${v[0]} · 前一日 ${v[1] === null ? "—" : v[1]}`;
+  if (f === "txt" || f === "off") return String(v);
+  return Array.isArray(v) ? v.join(" · ") : String(v);
+}
+function ensureCond(key, cb){
+  if (window.__COND && window.__COND[key]){ cb(); return; }
+  if (_condState[key] === 1){ setTimeout(() => ensureCond(key, cb), 120); return; }
+  if (_condState[key] === 2) return;
+  _condState[key] = 1;
+  const el = document.createElement("script");
+  el.src = "data/cond_" + key + ".js?v=" + Date.now();
+  el.onload = () => { _condState[key] = 2; setTimeout(cb, 0); };
+  el.onerror = () => { _condState[key] = 0; };
+  document.body.appendChild(el);
+}
+const condEsc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const STG2KEY = {V3:"v3", K7:"k7", K6:"k6", D1:"d1", D2:"d2", DAILY:"daily", REBOUND:"rebound"};
+const STGNAME = {V3:"V3 多头", K7:"突破回踩 K7", K6:"早晨之星 K6", D1:"D1 MA60回踩",
+                 D2:"D2 MA60缠绕", DAILY:"每日精选", REBOUND:"弱市反弹"};
+const COND_KEYS = ["v3","k7","k6","d1","d2","daily","rebound"];
+function condHtml(rec){
+  const cur = ($("strategy") && $("strategy").value) || "v3";
+  const isCombo = cur === "combo";
+  const key = isCombo ? (STG2KEY[rec.stg] || "") : cur;
+  if (COND_KEYS.indexOf(key) < 0){
+    return `<div class="condbox"><div class="chd"><b>触发条件复核</b><span>该策略暂未接入</span></div></div>`;
+  }
+  if (!window.__COND || !window.__COND[key]){
+    ensureCond(key, renderInfo);
+    return `<div class="condbox"><div class="chd"><b>触发条件复核</b><span>加载中…（${key}）</span></div></div>`;
+  }
+  const C = window.__COND[key];
+  const row = C.rows[rec.c + "|" + rec.d];
+  if (!row){
+    return `<div class="condbox"><div class="chd"><b>触发条件复核</b><span>这条信号没有条件快照</span></div></div>`;
+  }
+  let n = 0, pass = 0;
+  const body = C.groups.map(g => {
+    const rows = C.items.slice(g.rng[0], g.rng[1]).map((it, j) => {
+      const i = g.rng[0] + j; n++;
+      const ok = row.k[i] === "1"; if (ok) pass++;
+      const valTxt = fmtCondVal(it.f, row.v[i]);
+      /* 多段实测值（如「下影 … · 吞没 … · 站回下轨 …」）在窄抽屉里按「·」断行，
+         鼠标悬停仍可看完整单行原文；配合 td 的 overflow-wrap 保证任何值都不被截断。 */
+      const valHtml = condEsc(valTxt).split(" · ").join("<br>");
+      return `<tr><td>${condEsc(it.t)}</td><td>${condEsc(it.thr)}</td>`
+           + `<td title="${condEsc(valTxt).replace(/"/g, "&quot;")}">${valHtml}</td>`
+           + `<td class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✗"}</td></tr>`;
+    }).join("");
+    return `<div class="cg">${condEsc(g.n)}</div><table>${rows}</table>`;
+  }).join("");
+  const comboHead = isCombo ? `<div class="cg">组合入选</div><table>`
+    + `<tr><td>来源策略</td><td>按优先级排队</td><td>${condEsc(STGNAME[rec.stg] || rec.stg)}</td><td class="ok">✓</td></tr>`
+    + `<tr><td>当日配额</td><td>每天最多 3 只</td><td>已入选</td><td class="ok">✓</td></tr></table>` : "";
+  const liveWarn = row.live ? `<div class="cwarn">实时补档信号：来自 predict_live.py，四道过滤与回测同源，但逐条判定值未落库，故只显示可得字段。</div>` : "";
+  const note = `<div class="cnote">实测值取自回测落盘字段；标「已通过 · 回测判定」的是布尔筛选（E1~E5 / 均线 / MACD / 箱体等），信号既已入选即全部满足。个别实测值恰好压在阈值边界（如量比 1.50、ATR 4.01%）是落盘四舍五入所致，以回测判定为准。阈值里的 &lt; &gt; 为源码原始口径。</div>`;
+  return `<div class="condbox"><div class="chd"><b>触发条件复核</b>`
+       + `<span>${pass}/${n} 条通过 · ${condEsc(C.title)}${isCombo ? " · 组合来源" : ""}</span></div>`
+       + liveWarn + comboHead + body + note + `</div>`;
 }
 
 async function loadChart(code, date){
+  $("chartsnap").innerHTML = "";   // 换信号先清图下快照，加载失败/无数据时别残留上一个的
   $("cinfo").innerHTML = `<div class="hint">加载 ${code} K 线…</div>`;
   let data;
   try{
@@ -1316,9 +1796,18 @@ async function loadChart(code, date){
      新增策略/重建信号后快照跟不上，就会出现「列表里有、图上说没有这一天」。
      m 快照只用于离线兼容，不再是图上图点的来源。 */
   VIEW.marks = RAW.filter(r => r.c === code).map(r => {
-    const lbl = `${r.tp || "信号"}${r.s != null && r.s !== "" ? " · " + r.s + "分" : ""}`;
-    return {t: r.d, en: r.e, i: idxOf(r.d), ei: idxOf(r.e),
-            xi: r.exdt ? idxOf(r.exdt) : -1, xw: r.exw, s: r.s,
+    const sc = (r.s === null || r.s === undefined || r.s === "") ? null : Math.round(+r.s * 10) / 10;
+    const lbl = `${r.tp || "信号"}${sc != null ? " · " + sc + "分" : ""}`;
+    const ei = idxOf(r.e);
+    // 出场日优先用 exdt；V3/K7/D1 没有 exdt，就用「持有天数」从入场日推，
+    // 否则未清仓判定会把价格色一路拖到最新一天，看不出这笔交易停在哪。
+    let xi = r.exdt ? idxOf(r.exdt) : -1;
+    const open = !r.exw || r.exw === "持有中" || r.ex == null;
+    if (xi < 0 && !open && r.exd != null && +r.exd > 0 && ei >= 0){
+      xi = Math.min(VIEW.bars.length - 1, ei + Math.round(+r.exd));
+    }
+    return {t: r.d, en: r.e, i: idxOf(r.d), ei: ei,
+            xi: xi, xw: r.exw, s: r.s,
             x: lbl, lbl: lbl};
   }).filter(m => m.i >= 0).sort((a, b) => a.i - b.i);
 
@@ -1329,7 +1818,7 @@ async function loadChart(code, date){
     VIEW.active = -1; VIEW.hover = -1;
     VIEW.span = Math.min(180, VIEW.bars.length);
     const near = dts.length ? (date < dts[0] ? 0 : dts.length - 1) : 0;
-    VIEW.i0 = clampI0(near - Math.round(VIEW.span * 0.62), VIEW.span, VIEW.bars.length);
+    VIEW.i0 = clampI0(near - Math.round(VIEW.span * 0.62), VIEW.span, VIEW.bars.length + FUT_PAD);
     draw();
     const inRange = dts.length && date >= dts[0] && date <= dts[dts.length - 1];
     $("cinfo").innerHTML = inRange
@@ -1393,13 +1882,14 @@ function bindChart(){
       let dx = VIEW.drag.dx + d, i0 = VIEW.drag.i0;
       while (dx >= bw){ i0 -= 1; dx -= bw; }
       while (dx <= -bw){ i0 += 1; dx += bw; }
-      const ci = clampI0(i0, VIEW.span, VIEW.bars.length);
+      const ci = clampI0(i0, VIEW.span, VIEW.bars.length + FUT_PAD);
       if (ci !== i0) dx = 0;
       VIEW.i0 = ci; VIEW.dx = dx;
       draw();
       return;
     }
     VIEW.hover = Math.max(0, Math.min(VIEW.bars.length - 1, VIEW.i0 + Math.floor((x - padL) / bw)));
+    VIEW.mx = x; VIEW.my = e.clientY - r.top;   // 用于判断鼠标是否落在持仓框上（悬停才显示文字）
     // 悬停在信号箭头上：变手型（提示可点）
     {
       const M = VIEW._map, dxx = VIEW.dx || 0;
@@ -1418,7 +1908,7 @@ function bindChart(){
     draw();
   });
   CV.addEventListener("mouseleave", () => {
-    VIEW.hover = -1; draw();
+    VIEW.hover = -1; VIEW.mx = -1; VIEW.my = -1; VIEW._boxHover = false; draw();
   });
   CV.addEventListener("wheel", e => {
     if (!VIEW.bars.length || !VIEW._map) return;
@@ -1430,7 +1920,7 @@ function bindChart(){
     if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey){
       const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
       const shift = Math.round(d / 12);
-      VIEW.i0 = clampI0(VIEW.i0 + shift, VIEW.span, VIEW.bars.length);
+      VIEW.i0 = clampI0(VIEW.i0 + shift, VIEW.span, VIEW.bars.length + FUT_PAD);
       draw(); return;
     }
     const rel = Math.max(0, Math.min(1, (x - padL) / plotW));
@@ -1441,8 +1931,20 @@ function bindChart(){
   $("czin").onclick = () => zoomAt(zoomAnchor(), 0.8);
   $("czout").onclick = () => zoomAt(zoomAnchor(), 1.25);
   $("call").onclick = () => {
-    VIEW.span = VIEW.bars.length; VIEW.i0 = 0; draw();
+    VIEW.span = VIEW.bars.length + FUT_PAD; VIEW.i0 = 0; draw();
   };
+  const fitBtn = $("cfit");
+  if (fitBtn){
+    fitBtn.classList.toggle("on", !!VIEW.fitBox);
+    fitBtn.onclick = () => {
+      VIEW.fitBox = !VIEW.fitBox;
+      fitBtn.classList.toggle("on", VIEW.fitBox);
+      fitBtn.title = VIEW.fitBox
+        ? "当前：纵轴已含止盈/止损（区间完整，但价格会被压扁）"
+        : "当前：纵轴只看屏幕内 K 线的高低点（蜡烛更清楚）";
+      draw();
+    };
+  }
   $("cfocus").onclick = fitSignal;
   $("cprev").onclick = () => gotoSig(VIEW.active - 1);
   $("cnext").onclick = () => gotoSig(VIEW.active + 1);
@@ -1456,7 +1958,9 @@ function bindChart(){
   }).observe(CV);
 }
 
-const SIM_COLORS = {V3:"#2563eb", K3:"#7c3aed", K7:"#dc2626", K6:"#16a34a", D1:"#f59e0b", DAILY:"#0ea5e9", ALL:"#111827"};
+const SIM_COLORS = {V3:"#2563eb", K3:"#7c3aed", K7:"#dc2626", K6:"#16a34a", D2:"#0f766e", COMBO:"#111827", D1:"#f59e0b", DAILY:"#0ea5e9", REBOUND:"#db2777", ALL:"#9ca3af"};
+// 底部三个面板（资金占用 / 收益率分布 / 持仓路径）可选策略，值与顶部策略下拉一致
+const STRPICK = new Set(["v3","k7","k6","d2","d1","daily","rebound","combo"]);
 const SIM_NAMES = {V3:"V3 全部", K3:"K3 红三兵", K7:"K7 突破回踩", K6:"K6 早晨之星", D1:"D1 MA60 回踩", DAILY:"每日精选", ALL:"全部信号（V3+早晨之星）"};
 
 function simFeeKey(){
@@ -1479,7 +1983,7 @@ function renderSim(){
                          + (feePct > 0 ? `已扣双边 ${feePct}% 交易成本` : "零成本口径，偏乐观") + "）";
 
   const money = v => "$" + Math.round(v).toLocaleString();
-  const NM = {V3:"V3 多头策略", K7:"突破回踩 K7", K6:"早晨之星", D1:"D1 MA60 回踩", DAILY:"每日精选"};
+  const NM = {V3:"V3 多头策略", K7:"突破回踩 K7", K6:"早晨之星", D2:"D2 MA60 缠绕", COMBO:"高胜率组合", D1:"D1 MA60 回踩", DAILY:"每日精选", REBOUND:"弱市反弹"};
 
   // 成本提示：用「每日精选」做零成本 → 当前档的直观对照
   const note = document.getElementById("simFeeNote");
@@ -1536,15 +2040,18 @@ function renderSim(){
   g.textAlign="left"; g.textBaseline="middle"; g.font="12px system-ui";
   let lx = L+8, ly = T+10;
   Object.keys(series).forEach(k => {
+    const nm = NM[k]||k, wItem = 16 + nm.length*12 + 12;
+    if (lx + wItem > W - 12){ lx = L+8; ly += 16; }     // 8 条曲线，放不下就换行
     g.fillStyle=SIM_COLORS[k]||"#888"; g.fillRect(lx, ly-5, 10, 3);
-    g.fillStyle="#374151"; g.fillText(NM[k]||k, lx+14, ly);
-    lx += 16 + (NM[k]||k).length*12 + 16;
+    g.fillStyle="#374151"; g.fillText(nm, lx+14, ly);
+    lx += wItem;
   });
 
   // 明细表（随成本档切换）
   const cols = ["策略","信号数","月均信号","平均持有日","平均并发","仓位槽位","每笔占净值%","笔数","跳过",
                 "期末权益","总收益率%","年化%","最大回撤%","平均占用率%","交易成本%","累计成本"];
-  let t = '<table><thead><tr>' + cols.map(c=>`<th>${c}</th>`).join("") + '</tr></thead><tbody>';
+  const HEAD = {"平均占用率%": "平均占用率%(占净值)"};
+  let t = '<table><thead><tr>' + cols.map(c=>`<th>${HEAD[c]||c}</th>`).join("") + '</tr></thead><tbody>';
   table.forEach(r => {
     t += "<tr>" + cols.map(c => {
       let v = r[c];
@@ -1587,8 +2094,11 @@ function renderDrawdown(){
 
 function renderCapital(){
   const _sel = (document.getElementById("capStrat")||{}).value;
-  const c = _sel === "d1" ? window.__CAPITAL_D1
-          : (_sel === "daily" ? window.__CAPITAL_DAILY : window.__CAPITAL);
+  const CAPS = {v3: window.__CAPITAL, k7: window.__CAPITAL_K7, k6: window.__CAPITAL_K6,
+                d2: window.__CAPITAL_D2, d1: window.__CAPITAL_D1,
+                daily: window.__CAPITAL_DAILY, rebound: window.__CAPITAL_REBOUND,
+                combo: window.__CAPITAL_COMBO};
+  const c = CAPS[_sel] || window.__CAPITAL;
   if (!c || !c.overall) return;
   const qIn = Math.max(1, +$("cap").value || 1);
   const o = c.overall;
@@ -1600,19 +2110,43 @@ function renderCapital(){
   const money = v => "$" + Math.round(v).toLocaleString();
   const pctv = v => (v === null || v === undefined) ? "—" :
     `<b class="${v > 0 ? 'up' : (v < 0 ? 'down' : '')}">${v > 0 ? '+' : ''}${v.toFixed(2)}%</b>`;
-  const hasReal = o.real_annual !== undefined && o.real_annual !== null;
-  const realBox = !hasReal ? "" : `
+  // 本面板 = 「备足峰值本金 + 每笔固定 $1 万」的账户月度明细（2026-12-05 重写）。
+  // 以前是「每笔 $1 万、不限资金」，月度收益率 = 盈亏 ÷ 月均在持本金：
+  // 盈亏按平仓月归属、占用按日归属，跨月持仓会在平仓月里「零占用拿全额利润」，
+  // 分母接近 0 → 折年算出 K6 238%、反弹 115% 这种假数。现在改成日盯市权益，
+  // 月度收益率 = 月末权益 ÷ 上月末权益 − 1，年化取引擎的 (期末/本金)^(1/年)−1。
+  const UNIT_CAP = +o.unit || 10000;
+  const validM = (c.months || []).filter(m => m["月度收益率%"] != null);
+  const avgRet = validM.length ? validM.reduce((a, m) => a + m["月度收益率%"], 0) / validM.length : (o.avg_month_ret || 0);
+  const annualRet = (o.annual_ret != null) ? o.annual_ret : ((Math.pow(1 + avgRet / 100, 12) - 1) * 100);
+  // 账户口径 = 上方「资金模拟」的同一行（同成本档、同槽位、同撮合函数），放这里做对账：
+  // 两套方案的本金规模、下单方式都不同，不并排摆出来一定会被当成算错。
+  const MODE2SIM = {v3:"V3", k7:"K7", k6:"K6", d2:"D2", d1:"D1",
+                    daily:"DAILY", rebound:"REBOUND", combo:"COMBO"};
+  const _fk = simFeeKey(), _fkPct = +_fk;
+  const _simTab = ((window.__CAPSIM || {}).table_by_fee || {})[_fk] || [];
+  const simRow = _simTab.find(r => r["策略"] === (MODE2SIM[_sel] || "V3"));
+  const skipRate = simRow ? (simRow["跳过"] / Math.max(1, simRow["笔数"] + simRow["跳过"]) * 100) : null;
+  const needCap = +(o.peak_capital_1 || 0);
+  const util = needCap > 0 ? (o.avg_positions * UNIT_CAP / needCap * 100) : null;
+  const realBox = !simRow ? "" : `
     <div style="flex-basis:100%;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:9px 12px;margin-bottom:4px">
       <div style="font-size:12px;color:#166534;margin-bottom:5px">
-        <b>可执行口径</b>：本金 ${money(o.real_init)}，每笔 = 上一日净值 × ${o.real_pct}%（${o.real_slots} 个仓位槽位），
-        逐日盯市，现金不足则跳过该信号
+        <b>另一个方案：账户口径（＝上方「资金模拟」同一行，随成本档一起变）</b>：本金 ${money(100000)}，
+        每笔 = 净值 × ${simRow["每笔占净值%"]}%（${simRow["仓位槽位"]} 个槽位），盈利再投入、现金不足跳过；
+        ${_fkPct > 0 ? `已扣双边 ${_fkPct}% 成本` : "零成本口径"}
       </div>
       <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:13px;align-items:baseline">
-        <span>期末 <b>${money(o.real_end)}</b></span>
-        <span>总收益 <b class="${o.real_total>0?'up':'down'}">${o.real_total>0?'+':''}${o.real_total}%</b></span>
-        <span>年化 <b class="${o.real_annual>0?'up':'down'}">${o.real_annual>0?'+':''}${o.real_annual}%</b></span>
-        <span>最大回撤 <b class="down">${o.real_max_dd}%</b></span>
-        <span style="color:#4b5563">成交 <b>${o.taken}</b> / 跳过 <b>${o.skipped}</b>（<b style="color:#b45309">${o.skip_rate}%</b> 因现金不足）</span>
+        <span>期末 <b>${money(simRow["期末权益"])}</b></span>
+        <span>总收益 <b class="${simRow["总收益率%"]>0?'up':'down'}">${simRow["总收益率%"]>0?'+':''}${simRow["总收益率%"].toFixed(1)}%</b></span>
+        <span>年化 <b class="${simRow["年化%"]>0?'up':'down'}">${simRow["年化%"].toFixed(2)}%</b></span>
+        <span>最大回撤 <b class="down">${simRow["最大回撤%"].toFixed(1)}%</b></span>
+        <span style="color:#4b5563">成交 <b>${simRow["笔数"].toLocaleString()}</b> / 跳过 <b>${simRow["跳过"].toLocaleString()}</b>（<b style="color:#b45309">${skipRate.toFixed(1)}%</b> 因现金不足）</span>
+      </div>
+      <div style="font-size:12px;color:#166534;margin-top:5px">
+        本表是<b>另一套资金方案</b>：一次性备足峰值本金 ${money(needCap)}、每笔固定 ${money(UNIT_CAP)}、不含成本，
+        所以年化 ${annualRet.toFixed(2)}% 和账户口径 ${simRow["年化%"].toFixed(2)}% <b>不可能相等</b>：
+        一个按净值滚动、钱不够就跳过（跳过 ${skipRate.toFixed(1)}%），一个把钱锁在峰值上（平均只用了 ${util == null ? "—" : util.toFixed(0) + "%"}）。
       </div>
     </div>`;
   const rgr = o.regime;
@@ -1620,27 +2154,31 @@ function renderCapital(){
   const regimeRow = !rgr ? "" : `
       <div style="flex-basis:100%;margin-top:6px;padding-top:6px;border-top:1px dashed #bbf7d0;font-size:12.5px">
         ${rgr.ok
-          ? `<b style="color:#166534">● 强市</b>　指数 ${fmtI(rgr.index)} / MA200 ${fmtI(rgr.ma200)}（<b class="up">+${rgr.gap}%</b>）
-             → 每天最多出 <b>3</b> 只`
-          : `<b style="color:#b45309">● 弱市 · 按规则空仓</b>　指数 ${fmtI(rgr.index)} / MA200 ${fmtI(rgr.ma200)}（<b class="down">${rgr.gap}%</b>）
-             → 不出信号。弱市信号历史胜率 62%、均值 −0.08%、破 −15% 概率 30%，
-               亏损年份里 31% 的信号来自弱市，所以这里主动停手`}
+          ? `<b style="color:#166534">● 强市</b>　指数 ${fmtI(rgr.index)} / MA200 ${fmtI(rgr.ma200)}（<b class="up">+${rgr.gap}%</b>）`
+          : `<b style="color:#b45309">● 弱市</b>　指数 ${fmtI(rgr.index)} / MA200 ${fmtI(rgr.ma200)}（<b class="down">${rgr.gap}%</b>）`}
+        <span style="color:#6b7280">· 2026-12-05 起<b>不再据此停止出信号</b>（原规则为弱市空仓，已取消）</span>
         <span style="color:#6b7280">（${rgr.date}，止盈 ${rgr.tp}% / 止损 ${rgr.sl}% / 持 ${rgr.hold} 日）</span>
       </div>`;
   $("capsum").innerHTML = realBox + regimeRow + `
     <div><span class="k">月均在持本金（${unitTxt}）</span><b>${money(o.avg_month_capital_1 * u)}</b></div>
     <div><span class="k">月均盈亏</span><b class="${o.avg_month_pnl_1>0?'up':'down'}">${o.avg_month_pnl_1*u>=0?"+":""}${money(o.avg_month_pnl_1 * u)}</b></div>
-    <div><span class="k">月均收益率</span>${pctv(o.avg_month_ret)}<span style="color:#6b7280;font-size:12px"> 年化 ${o.annual_ret}%（复利）/ ${o.simple_annual}%（简单）/ ${o.annual_irr}%（IRR）</span>${hasReal?'<span style="color:#b45309;font-size:12px"> ⚠ 无资金约束、不复利，仅供横向比策略</span>':''}</div>
-    <div><span class="k">峰值占用</span><b>${money(o.peak_capital_1 * u)}</b>
-      <span style="color:#6b7280;font-size:12px">（${o.peak_date}）</span></div>
+    <div><span class="k">月均收益率</span>${pctv(avgRet)}<span style="color:#6b7280;font-size:12px"> 年化 ${annualRet.toFixed(2)}%（复利，= 期末/本金 折算）/ ${(avgRet*12).toFixed(2)}%（简单）</span></div>
+    <div><span class="k">需要本金（峰值占用）</span><b>${money(o.peak_capital_1 * u)}</b>
+      <span style="color:#6b7280;font-size:12px">（${o.peak_date} 同时在持 ${Math.round((o.peak_capital_1||0)/UNIT_CAP)} 只）</span></div>
     <div><span class="k">平均同时在持</span><b>${o.avg_positions}</b> 只</div>
     <div><span class="k">盈利月</span><b>${o.win_months}/${o.valid_months}</b></div>`;
-  if (_sel === "d1"){
+  if (skipRate != null && skipRate >= 50){
     $("capsum").innerHTML += `<div style="flex-basis:100%;color:#9a3412;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;font-size:12.5px">
-      ⚠ 等额口径：D1 信号密度很高（平均同时在持约 ${o.avg_positions} 只），按每笔 $10,000 需约 ${money(o.avg_month_capital_1)}
-      本金才能完全铺开，实盘资金更小时不可能全接。<br>
-      更贴近实盘的收益请看上方「资金模拟」面板（按净值比例下单、有仓位槽位上限）。</div>`;
+      ⚠ 上方账户口径这条<b>装不下</b>：本策略信号太密（平均同时在持 ${o.avg_positions} 只），10 万本金只有 ${simRow["仓位槽位"]} 个槽位，
+      <b>${skipRate.toFixed(0)}%</b> 的信号因现金不足被跳过，所以账户年化只有 ${simRow["年化%"].toFixed(2)}%。
+      本表（备足 ${money(needCap)}、每笔 ${money(UNIT_CAP)}）是全接口径，年化 ${annualRet.toFixed(2)}% —— 两个数都对，只是资金方案不同。</div>`;
   }
+  if (validM.length < 36){
+    $("capsum").innerHTML += `<div style="flex-basis:100%;color:#7c2d12;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;padding:8px 10px;font-size:12.5px">
+      ⚠ 样本只有 ${validM.length} 个有效月（共 ${o.n} 笔），月均收益率容易被单笔大赢/大亏带偏，别把月均 ×12 当年化看，以「年化（复利）」为准。</div>`;
+  }
+  const cm = document.getElementById("capmode");
+  if (cm) cm.textContent = `备足峰值本金 ${money(needCap)}（每笔固定 ${money(UNIT_CAP)}）· 不含成本 · 日盯市`;
   const all = c.months || [];
   const ms = all.slice().reverse();
   const rg = document.getElementById('caprange');
@@ -1653,15 +2191,19 @@ function renderCapital(){
       + `<td>${money(m["月均在持本金_1股"] * u)}</td>`
       + `<td>${m["当月平仓笔数"]}</td>`
       + `<td class="${m["当月盈亏_1股"]>0?'up':(m["当月盈亏_1股"]<0?'down':'')}">${m["当月盈亏_1股"]*u>=0?"+":""}${money(m["当月盈亏_1股"] * u)}</td>`
-      + `<td class="${r>0?'up':(r<0?'down':'')}">${(r===null||isNaN(r))?"—":(r>0?"+":"")+Number(r).toFixed(2)+"%"}</td></tr>`;
+      + `<td class="${r>0?'up':(r<0?'down':'')}">${
+          (r===null||isNaN(r))?"—":(r>0?"+":"")+Number(r).toFixed(2)+"%"}</td></tr>`;
   });
   $("captbl").innerHTML = t + "</tbody></table>";
 }
 
 function renderDist(){
   const _sel = (document.getElementById("distStrat")||{}).value;
-  const D = _sel === "d1" ? window.__DIST_D1
-          : (_sel === "daily" ? window.__DIST_DAILY : window.__DIST);
+  const DISTS = {v3: window.__DIST, k7: window.__DIST_K7, k6: window.__DIST_K6,
+                 d2: window.__DIST_D2, d1: window.__DIST_D1,
+                 daily: window.__DIST_DAILY, rebound: window.__DIST_REBOUND,
+                 combo: window.__DIST_COMBO};
+  const D = DISTS[_sel] || window.__DIST;
   const cv = document.getElementById("distcv");
   if (!D || !cv) return;
   const dpr = window.devicePixelRatio || 1;
@@ -1748,7 +2290,8 @@ function renderDist(){
 function renderPathStats(){
   const _sel = (document.getElementById("pathStrat")||{}).value;
   const ps = _sel === "d1" ? window.__PATHSTATS_D1
-           : (_sel === "daily" ? window.__PATHSTATS_DAILY : window.__PATHSTATS);
+           : (_sel === "daily" ? window.__PATHSTATS_DAILY
+           : (_sel === "rebound" ? window.__PATHSTATS_REBOUND : window.__PATHSTATS));
   if (!ps || !ps.q || !ps.q.length) return;
   $("pathsec").style.display = "block";
   let h = '<table><thead><tr><th>分位</th><th>最大涨幅%</th><th>最大跌幅%</th></tr></thead><tbody>';
@@ -1813,35 +2356,67 @@ function ensureD2(cb){
   document.body.appendChild(sc);
 }
 
+/* 弱市反弹（独立策略，1.2MB）按需加载 */
+let REBOUND_LOADING = false;
+function ensureRebound(cb){
+  if (window.__SIGNALS_REBOUND) return cb();
+  if (REBOUND_LOADING){ setTimeout(() => ensureRebound(cb), 150); return; }
+  REBOUND_LOADING = true;
+  const sc = document.createElement("script");
+  sc.src = "data/signals_rebound.js?v=" + Date.now();
+  sc.onload = () => { REBOUND_LOADING = false; cb(); };
+  sc.onerror = () => { REBOUND_LOADING = false; };
+  document.body.appendChild(sc);
+}
+
+/* 高胜率组合（5.5MB）按需加载 */
+let COMBO_LOADING = false;
+function ensureCombo(cb){
+  if (window.__SIGNALS_COMBO) return cb();
+  if (COMBO_LOADING){ setTimeout(() => ensureCombo(cb), 150); return; }
+  COMBO_LOADING = true;
+  const sc = document.createElement("script");
+  sc.src = "data/signals_combo.js?v=" + Date.now();
+  sc.onload = () => { COMBO_LOADING = false; cb(); };
+  sc.onerror = () => { COMBO_LOADING = false; };
+  document.body.appendChild(sc);
+}
+
 function useStrategy(mode){
+  if (mode === "combo" && !window.__SIGNALS_COMBO){ ensureCombo(() => useStrategy("combo")); return; }
   if (mode === "d1" && !window.__SIGNALS_D1){ ensureD1(() => useStrategy("d1")); return; }
   if (mode === "daily" && !window.__SIGNALS_DAILY){ ensureDaily(() => useStrategy("daily")); return; }
   if (mode === "d2" && !window.__SIGNALS_D2){ ensureD2(() => useStrategy("d2")); return; }
+  if (mode === "rebound" && !window.__SIGNALS_REBOUND){ ensureRebound(() => useStrategy("rebound")); return; }
   CURMODE = mode;
   const v3 = window.__SIGNALS || [], k6 = window.__SIGNALS_K6 || [], d1s = window.__SIGNALS_D1 || [],
-        dailyS = window.__SIGNALS_DAILY || [], d2s = window.__SIGNALS_D2 || [];
+        dailyS = window.__SIGNALS_DAILY || [], d2s = window.__SIGNALS_D2 || [],
+        rebS = window.__SIGNALS_REBOUND || [], comboS = window.__SIGNALS_COMBO || [];
   v3.forEach(r => { r.tp = r.tp || trigOnly(r.p); });
-  if (mode === "k6") RAW = k6;
+  if (mode === "combo") RAW = comboS;
+  else if (mode === "k6") RAW = k6;
   else if (mode === "d1") RAW = d1s;
   else if (mode === "daily") RAW = dailyS;
+  else if (mode === "rebound") RAW = rebS;
   else if (mode === "d2") RAW = d2s;
   else if (mode === "k7") RAW = v3.filter(r => String(r.tp||"").includes("突破回踩"));
   else RAW = v3.filter(r => !String(r.tp||"").includes("突破回踩"));   // V3 = 路径A（含红三兵）
-  PATS = (mode === "k6") ? PATS_K6.slice() : (mode === "d1") ? ["MA60回踩"]
-       : (mode === "daily") ? ["每日精选"] : (mode === "d2") ? ["D2缠绕"] : ((mode === "k7") ? ["突破回踩"] : PATS_V3.slice());
+  PATS = (mode === "combo") ? ["D2缠绕","早晨之星","突破回踩","MA60回踩","每日精选","弱市反弹"]
+       : (mode === "k6") ? PATS_K6.slice() : (mode === "d1") ? ["MA60回踩"]
+       : (mode === "daily") ? ["每日精选"] : (mode === "rebound") ? ["弱市反弹"] : (mode === "d2") ? ["D2缠绕"] : ((mode === "k7") ? ["突破回踩"] : PATS_V3.slice());
   buildChips();
   // 早晨之星没有总分/量比等 V3 字段，隐藏对应筛选
   $("smin").closest(".f").style.display = (mode === "k6" || mode === "d1") ? "none" : "";
-  const isSub = (mode === "k6" || mode === "k7");
+  const isSub = (mode === "k6" || mode === "k7" || mode === "rebound" || mode === "combo");
   document.querySelectorAll("#pathsec").forEach(el => el.style.display = isSub ? "none" : "block");
   const capEl = document.getElementById("capseq");
-  if (capEl) capEl.style.display = isSub ? "none" : "block";
+  if (capEl) capEl.style.display = "block";
   RAW.forEach(r => { r.tp = r.tp || trigOnly(r.p); });
   buildCurIdx();   // K 线标记按当前策略过滤，保证「图上有 = 列表有」
   const dates = RAW.map(r => r.d).sort();
   if (dates.length){
-    const _pre = (mode==="k6") ? "早晨之星 · " : ((mode==="d1") ? "D1 MA60回踩 · "
-      : ((mode==="daily") ? "每日精选 · " : ((mode==="d2") ? "D2 MA60缠绕 · " : ((mode==="k7") ? "突破回踩 K7 · " : "V3 多头 · "))));
+    const _pre = (mode==="combo") ? "高胜率组合 · " : (mode==="k6") ? "早晨之星 · " : ((mode==="d1") ? "D1 MA60回踩 · "
+      : ((mode==="daily") ? "每日精选 · " : ((mode==="rebound") ? "弱市反弹 · " : ((mode==="d2") ? "D2 MA60缠绕 · " : ((mode==="k7") ? "突破回踩 K7 · " : "V3 多头 · ")))));
     $("sub").textContent = `${_pre}${RAW.length.toLocaleString()} 条信号 · `
       + `${dates[0]} ~ ${dates[dates.length-1]} · ${new Set(RAW.map(r=>r.c)).size} 只股票`;
     $("d1").min = dates[0]; $("d2").max = dates[dates.length-1];
@@ -1851,8 +2426,10 @@ function useStrategy(mode){
     dl.href = (mode === "k6") ? "条件说明.html#k6"
             : (mode === "d1") ? "条件说明.html#d1"
             : (mode === "daily") ? "条件说明.html#daily"
+            : (mode === "rebound") ? "条件说明.html#rebound"
             : (mode === "d2") ? "条件说明.html#d2"
             : (mode === "k7") ? "条件说明.html#k7"
+            : (mode === "combo") ? "条件说明.html#combo"
             : "条件说明.html";
     dl.textContent = "选股条件总表 →";
   }
@@ -1860,17 +2437,19 @@ function useStrategy(mode){
   if (_sl) _sl.textContent = `按清仓标准（${EXIT_RULE()}）；不勾=持满 30 日`;
   PAGE = 1; SEL = null;
   // 三个面板跟随顶部策略：选 D1 时面板也切到 D1 口径
-  ["capStrat", "distStrat", "pathStrat"].forEach(id => {
+  ["capStrat", "distStrat"].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.value = (mode === "d1") ? "d1" : ((mode === "daily") ? "daily" : "v3");
+    if (el) el.value = STRPICK.has(mode) ? mode : "v3";
   });
   render();
   try { renderCapital(); renderDist(); renderPathStats(); } catch(e){}
   // 深链 ?c=XXX&d=YYYY 只生效一次（daily/d1 的信号表是异步加载的，这里才是正确时机）
   if (PENDING_LINK){
     const {c, d} = PENDING_LINK; PENDING_LINK = null;
-    loadChart(c, d);
-  } else if (dates.length) loadChart(RAW[RAW.length-1].c, RAW[RAW.length-1].d);
+    openFloat(); loadChart(c, d);
+  } else if (dates.length && floatEl() && floatEl().classList.contains("on")){
+    loadChart(RAW[RAW.length-1].c, RAW[RAW.length-1].d);   // 浮窗开着才跟随策略刷新
+  }
 }
 
 
@@ -1949,8 +2528,8 @@ async function reloadData(latest){
 
 
 /* ============ 下拉框「新增信号」提示 ============ */
-const STRAT_LABEL = {v3: "V3 多头策略", k7: "突破回踩 K7", k6: "早晨之星（独立）"};
-const STRAT_KEY = {v3: "seen_v3", k7: "seen_k7", k6: "seen_k6"};
+const STRAT_LABEL = {v3: "V3 多头策略", k7: "突破回踩 K7", k6: "早晨之星（独立）", rebound: "弱市反弹（独立）"};
+const STRAT_KEY = {v3: "seen_v3", k7: "seen_k7", k6: "seen_k6", rebound: "seen_rebound"};
 
 function seenGet(k){
   try { return parseInt(localStorage.getItem(STRAT_KEY[k]) || "0", 10) || 0; } catch(e){ return 0; }
@@ -2019,7 +2598,7 @@ function buildTip(){
   const b = window.__BUILD;
   if (!b) return "";
   const f = (k, label) => b[k] ? `${label} ${b[k].n} 条（${b[k].first} ~ ${b[k].last}）` : "";
-  return [f("v3","V3"), f("k6","早晨之星"), f("daily","每日精选"),
+  return [f("v3","V3"), f("k6","早晨之星"), f("daily","每日精选"), f("rebound","弱市反弹"),
           b.bars ? `K线 ${b.bars.stocks} 只` : ""].filter(Boolean).join("；");
 }
 refreshInfo();
@@ -2046,6 +2625,7 @@ if (document.readyState === "loading"){
 }
 window.addEventListener("load", bindUpdateBtn);
 
+
 (function boot(){
   if (location.protocol === "file:"){
     const mw = $("modeWarn"); if (mw) mw.style.display = "block";
@@ -2064,7 +2644,7 @@ window.addEventListener("load", bindUpdateBtn);
   renderDist();
   renderCapital();
   [["capStrat", renderCapital], ["distStrat", renderDist], ["pathStrat", renderPathStats],
-   ["simFee", renderSim]].forEach(([id, fn]) => {
+   ["simFee", () => { render(); renderSim(); }]].forEach(([id, fn]) => {
     const el = document.getElementById(id);
     if (el) el.addEventListener("change", fn);
   });
@@ -2081,10 +2661,10 @@ window.addEventListener("load", bindUpdateBtn);
     z.addEventListener("input", ()=>apply(+z.value));
   })();
   initTblOnly();
-  // 首次进入默认 V3；支持 ?s=daily|k6|d1|k7 直接定位到某个策略（方便收藏/截图）
+  // 首次进入默认 V3；支持 ?s=daily|rebound|k6|d1|k7 直接定位到某个策略（方便收藏/截图）
   const _q = new URLSearchParams(location.search);
   const _sm = (_q.get("s") || "").toLowerCase();
-  const _ok = ["v3", "k7", "k6", "d1", "daily", "d2"];
+  const _ok = ["v3", "k7", "k6", "d1", "daily", "rebound", "d2", "combo"];
   if (_ok.includes(_sm) && $("strategy")) $("strategy").value = _sm;
   // 深链：?s=daily&c=XXX&d=2026-12-01 直接打开某只股票的某个信号
   // （daily/d1 的信号表是异步加载的，PENDING_LINK 在 useStrategy 末尾消费）

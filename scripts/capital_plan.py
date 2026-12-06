@@ -54,7 +54,7 @@ def load_d1(d):
 
 
 def load_daily(d):
-    """每日精选：信号 + 退出 + d1~d30 路径。"""
+    """每日精选（仅趋势）：信号 + 退出 + d1~d30 路径。弱市反弹已拆成独立策略 REBOUND。"""
     sig = pd.read_csv(os.path.join(d.output, "每日精选_最终.csv"), dtype={"code": str})
     sig["date"] = sig["date"].astype(str)
     sig["entry_date"] = sig["entry_date"].astype(str)
@@ -67,6 +67,64 @@ def load_daily(d):
     return df.sort_values(["entry_date", "code"]).reset_index(drop=True)
 
 
+def load_rebound(d):
+    """弱市反弹（独立策略）：信号 + 退出 + d1~d30 路径。
+    退出来自 build_weak_rebound.py 的 2R/结构止损/10 日，不是 ATR 动态。"""
+    sig = pd.read_csv(os.path.join(d.output, "弱市反弹_最终.csv"), dtype={"code": str})
+    sig["date"] = sig["date"].astype(str)
+    sig["entry_date"] = sig["entry_date"].astype(str)
+    # 反弹持有只有 10 日，d11~d30 缺失属正常，补 0 让盯市不报错
+    path_cols = [f"d{i}" for i in range(1, 31)]
+    path_file = os.path.join(d.output, "弱市反弹_持仓路径.csv")
+    if os.path.exists(path_file):
+        path = pd.read_csv(path_file, dtype={"code": str})
+        path["date"] = path["date"].astype(str)
+        df = sig.merge(path[["code", "date"] + path_cols], on=["code", "date"], how="left")
+    else:
+        df = sig.copy()
+        for c in path_cols:
+            df[c] = np.nan
+    df = df.dropna(subset=["entry", "exit_ret", "exit_day"]).copy()
+    df["exit_day"] = df["exit_day"].astype(int)
+    return df.sort_values(["entry_date", "code"]).reset_index(drop=True)
+
+
+def load_d2(d):
+    """D2 MA60缠绕：CSV 出场 + dashboard/data/signals_d2.js 的 r0~r30 路径。"""
+    import io as _io
+    import json as _json
+    sig = pd.read_csv(os.path.join(d.output, "D2_MA60缠绕_信号.csv"), dtype={"code": str})
+    sig["date"] = sig["date"].astype(str)
+    sig["entry_date"] = sig["entry_date"].astype(str)
+    t = _io.open(os.path.join(d.base, "dashboard", "data", "signals_d2.js"), encoding="utf-8").read()
+    rows = _json.loads(t[t.index("=") + 1:t.rindex(";")])
+    paths = {(r.get("c"), r.get("d")): r for r in rows}
+    for i in range(1, 31):
+        sig[f"d{i}"] = [paths.get((c, dd), {}).get(f"r{i}") for c, dd in zip(sig["code"], sig["date"])]
+    df = sig.dropna(subset=["entry", "exit_ret", "exit_day"]).copy()
+    df["exit_day"] = df["exit_day"].astype(int)
+    return df.sort_values(["entry_date", "code"]).reset_index(drop=True)
+
+
+def load_combo(d):
+    """高胜率组合（dashboard/data/signals_combo.js，每天最多 3 只，出场沿用来源策略）。"""
+    import io as _io
+    import json as _json
+    t = _io.open(os.path.join(d.base, "dashboard", "data", "signals_combo.js"), encoding="utf-8").read()
+    rows = _json.loads(t[t.index("=") + 1:t.rindex(";")])
+    recs = []
+    for r in rows:
+        if r.get("ex") is None or r.get("exd") is None or r.get("en") is None:
+            continue
+        rec = {"code": r.get("c"), "date": r.get("d"), "entry_date": r.get("e"),
+               "entry": float(r["en"]), "exit_ret": float(r["ex"]), "exit_day": int(r["exd"])}
+        for i in range(1, 31):
+            rec[f"d{i}"] = r.get(f"r{i}")
+        recs.append(rec)
+    df = pd.DataFrame(recs)
+    return df.sort_values(["entry_date", "code"]).reset_index(drop=True)
+
+
 def main():
     d = mdirs("美股", create=True)
     cal = cs.load_calendar(d)
@@ -75,8 +133,10 @@ def main():
 
     rows, meta, curves = [], {}, {}
     by_fee = {k: {"series": {}, "table": []} for k in fee_keys}
-    for name in ("V3", "K7", "K6", "D1", "DAILY"):
+    for name in ("V3", "K7", "K6", "D2", "COMBO", "D1", "DAILY", "REBOUND"):
         df = (load_d1(d) if name == "D1" else load_daily(d) if name == "DAILY"
+              else load_rebound(d) if name == "REBOUND" else load_d2(d) if name == "D2"
+              else load_combo(d) if name == "COMBO"
               else cs.load_strategy(d, name))
         n = len(df)
         n_month = n / months
@@ -122,7 +182,7 @@ def main():
 
     out = pd.DataFrame(rows)[["策略", "模式", "信号数", "月均信号", "平均持有日", "平均并发", "仓位槽位", "每笔占净值%",
                               "单笔金额", "笔数", "跳过", "期末权益", "总收益率%", "年化%",
-                              "最大回撤%", "平均占用率%", "期末权益(含成本)",
+                              "最大回撤%", "平均占用率%", "峰值占用率%", "期末权益(含成本)",
                               "总收益率%(含成本)", "年化%(含成本)", "最大回撤%(含成本)", "累计成本"]].round(2)
     out.to_csv(os.path.join(d.output, "资金模拟.csv"), index=False, encoding="utf-8-sig")
     pd.DataFrame(curves, index=cal).to_csv(os.path.join(d.output, "资金曲线.csv"),

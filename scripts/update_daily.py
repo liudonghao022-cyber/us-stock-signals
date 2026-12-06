@@ -45,10 +45,11 @@ STEPS = [
     ("提取信号日K线形态", ["scripts/build_candle_feat.py"], 900),
     ("训练并选出每日精选", ["scripts/run_daily_model.py"], 1800),
     ("每日精选实时信号", ["scripts/predict_live.py"], 1800),
-    # 弱市反弹：指数 < MA200 时替代趋势策略（逆势短打，止损=信号日低点-0.3ATR）
-    # 必须在 build_daily_model_dashboard 之前跑，后者会把它的信号并进同一张表
+    # 弱市反弹：2026-12-04 起为独立策略，与每日精选（仅趋势）彻底分开。
+    # 两者各跑各的脚本、产出各自的信号表与看板文件，不再合并。
     ("弱市反弹信号", ["scripts/build_weak_rebound.py"], 2400),
-    ("重建每日精选看板", ["scripts/build_daily_model_dashboard.py"], 1200),
+    ("重建每日精选看板(仅趋势)", ["scripts/build_daily_model_dashboard.py"], 1200),
+    ("重建弱市反弹看板(独立)", ["scripts/build_rebound_dashboard.py"], 900),
     ("重建 D1 看板", ["scripts/build_d1_dashboard.py"], 2400),
     ("重建 D2 看板", ["scripts/build_d2_dashboard.py"], 900),
     # 看板数据必须最后建：K 线窗口是按「全部策略的信号」算的，
@@ -56,7 +57,13 @@ STEPS = [
     # K 线不再预生成文件（本机每写一个文件约 1.6s，4,903 只 = 2 小时），
     # 改由 dashboard/serve.py 的 /api/bars 按需读 csv.gz，这一步只剩信号表 ~15s。
     ("重建看板数据(信号表)", ["scripts/build_dashboard.py"], 600),
+    # 高胜率组合依赖上面各策略的 signals_*.js，必须排在它们之后、enrich 之前；
+    # 2026-12-04 之前流水线漏了这一步，combo 数据只能手动生成且不会随每日更新。
+    ("重建高胜率组合看板", ["scripts/build_combo_dashboard.py"], 900),
     ("补全持有期收益(0~30日)", ["scripts/enrich_signals.py"], 900),
+    # 动态止盈止损：给 V3/K7/K6/D1 补 fibcap 价格（D2/精选/反弹由各自脚本产出）。
+    # 必须排在 enrich_signals 之后，否则重算信号会把补的价格冲掉。
+    ("补动态止盈止损价", ["scripts/patch_dynamic_stops.py"], 1200),
     ("重算资金占用", ["scripts/capital_stats.py"], 900),
     ("重算资金与回撤", ["scripts/capital_plan.py"], 900),
     ("生成回撤明细", ["scripts/build_drawdown.py"], 300),
@@ -64,6 +71,10 @@ STEPS = [
     ("重绘资金曲线", ["scripts/plot_equity.py"], 300),
     ("重绘分布图", ["scripts/dist_chart.py"], 300),
     ("重建条件说明页", ["scripts/build_conditions_page.py"], 600),
+    # 静态 K 线快照是 file:// 打开时的唯一数据源，必须随行情/信号一起更新，
+    # 否则会回到「左边有 2026 信号、右边窗口只到 2024」的老问题（MEOH 2026-12-05）。
+    # 放在最后：窗口要按全部策略的最终信号日算；纯标准库，约 5 分钟。
+    ("重建静态K线快照", ["scripts/rebuild_static_bars.py"], 900),
 ]
 
 

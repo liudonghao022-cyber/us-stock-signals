@@ -1,16 +1,23 @@
 # -*- coding: utf-8 -*-
 """早晨之星 独立策略（与 V3 多头策略完全分开）。
 
-规则
+规则（形态判定统一在 lib/indicators.py 的 build()，这里只负责回测出场）
 ----
 ① T-2：阴线，实体 ≥ 2%（相对 T-3 收盘）
 ② T-1：开盘价落在 T-2 收盘 ±1% 内
-③ T-1：开盘价比最低价高 ≥ 2%
-④ T-1：最低价 ≤ 最近 20 日最低 × 1.01            （处在近期低点）
-⑤ T-2 与 T 的最低价都 ≥ T-1最低 + 0.75×(T-1开盘 − T-1最低)
-⑥ T  ：阳线，收盘 ≥ T-2收盘 + 2/3×(T-2开盘 − T-2收盘)
+③ T-1：开盘价不低于当日最低
+④ T-1：最低价 ≤ 最近 20 日最低 × 1.05（处在近期低点）
+⑥ T  ：阳线，收盘 ≥ T-2收盘 + 0.667×(T-2开盘 − T-2收盘)
+⑧ T-1 MACD 绿柱缩短 / 翻红；⑨ 实体比 ∈[0.60,1.20]；⑪ 量比≥0.9；⑫ 涨幅≥0；⑬ 价格带（关闭）
+影线 / 低点 —— 两条通道二选一（2026-12-06 用户要求放开）：
+  标准通道：⑤ T-2 与 T 的最低都 ≥ 星线最低 + 0.75×(星线开盘−星线最低)
+            ⑦ 星线下影 ≥ 2×星线实体
+            ⑩ 星线下影 ≥ 0.70×max(T实体, T-2实体)
+  低点替代通道：中间星线最低价「比左右两根最低价都至少低 2%」（k6_low_alt_eps=0.02）即可，
+            豁免 ⑤⑦⑩ 全部影线比例；其余条件照旧全中。
+            eps 是可调档位：0 → 4606 条/净43.4%；1% → 1908 条/49.7%；2% → 636 条/56.0%（定档）。
 入场：次日开盘（高开 > 3% 放弃）
-清仓：+8% 止盈 / -15% 止损 / 30 日到期（同日双触按止损处理）
+清仓：+8% 止盈 / 星线最低价结构止损（与 −15% 取更紧者）/ 30 日到期（同日双触按止损处理）
 
 输出全部在 output/早晨之星/ 下，不碰 V3 的任何文件。
 用法: python scripts/run_k6_strategy.py
@@ -86,6 +93,19 @@ def one(d, mask, name, code, tp=0.08, sl=-0.15, horizon=30, combo="max"):
                "dist_ma60": round(float(d["C"].iloc[i] / d["MA60"].iloc[i] - 1) * 100, 2),
                "gain60": round(float(d["C"].iloc[i] / d["C"].iloc[i - 60] - 1) * 100, 2)
                if i >= 60 else np.nan}
+        # 影线/低点走哪条通道 + 三根 K 线最低价实测（复权口径），供条件复核逐条展示
+        _alt = bool(d["K6_ALT"].iloc[i]) if "K6_ALT" in d else False
+        _l2, _l1, _l0 = float(L[i - 2]), float(L[i - 1]), float(L[i])
+        row["alt"] = int(_alt)
+        row["low2"] = round(_l2, 4)
+        row["low1"] = round(_l1, 4)
+        row["low0"] = round(_l0, 4)
+        row["gap2"] = round((_l1 / _l2 - 1) * 100, 2) if _l2 > 0 else np.nan
+        row["gap0"] = round((_l1 / _l0 - 1) * 100, 2) if _l0 > 0 else np.nan
+        # ⑤⑦⑩ 逐条判定值：多档对比时按这些字段离线筛子集，不必重扫全市场
+        for _col, _src in (("k5_ok", "K6_K5OK"), ("k7_ok", "K6_K7OK"),
+                           ("k10_ok", "K6_K10OK"), ("std_ok", "K6_STD")):
+            row[_col] = int(bool(d[_src].iloc[i])) if _src in d else 0
         for key, h in (("r1", 1), ("r5", 5), ("r15", 15), ("r30", 30)):
             j = ei + h
             row[key] = round(float(C[j] / entry - 1) * 100, 2) if j < n else np.nan
@@ -153,7 +173,8 @@ def main():
         if m.any():
             rr = one(dd, m, info.get(sym, ""), sym, combo=str(getattr(p, "stop_combo", "min")))
             if mok:
-                rr = [x for x in rr if mok.get(x["date"], True)]
+                # 缺日期一律拒绝，与 run_backtest.py L101 对齐（原来写 True，两处相反）
+                rr = [x for x in rr if mok.get(x["date"], False)]
             rows.extend(rr)
         done += 1
         if done % 500 == 0:
@@ -192,22 +213,45 @@ def main():
         return "\n".join(out)
 
     ex = pd.to_numeric(sig["exit_ret"], errors="coerce").dropna()
+
+    def chan(sub, label):
+        x = pd.to_numeric(sub["exit_ret"], errors="coerce").dropna()
+        nx = x - 0.3                       # 净口径：双边成本 0.3%
+        return {"通道": label, "样本": len(x),
+                "毛胜率%": round((x > 0).mean() * 100, 2) if len(x) else None,
+                "净胜率%": round((nx > 0).mean() * 100, 2) if len(x) else None,
+                "毛均值%": round(x.mean(), 3) if len(x) else None,
+                "净均值%": round(nx.mean(), 3) if len(x) else None,
+                "平均持有天": round(float(pd.to_numeric(sub["exit_day"], errors="coerce").mean()), 1)
+                if len(sub) else None}
+
+    _has_alt = "alt" in sig.columns
+    ch = pd.DataFrame([
+        chan(sig[sig["alt"] == 0] if _has_alt else sig, "标准影线通道（⑤⑦⑩ 全中）"),
+        chan(sig[sig["alt"] == 1] if _has_alt else sig.iloc[0:0],
+             "低点替代通道（星线最低比左右两根都低 ≥2%）"),
+        chan(sig, "合计"),
+    ])
+    ch.to_csv(os.path.join(out, "双通道对比.csv"), index=False, encoding="utf-8-sig")
     lines = [
         "# 早晨之星 独立策略 · 回测报告\n",
         f"- 信号区间：{sig['date'].min()} ~ {sig['date'].max()}",
         f"- 信号数：**{len(sig)}** 条，覆盖 {sig['code'].nunique()} 只股票",
         f"- 平均每天 {len(sig)/5509:.2f} 条（全市场），平均持有 {sig['exit_day'].mean():.1f} 天",
-        "- 入场：次日开盘（高开 > 3% 放弃）；清仓：+8% 止盈 / -15% 止损 / 30 日到期\n",
+        "- 入场：次日开盘（高开 > 3% 放弃）；清仓：+8% 止盈 / 星线最低价结构止损（与 −15% 取更紧者）/ 30 日到期",
+        "- 影线/低点判定为双通道：标准影线通道（⑤⑦⑩）或 低点替代通道（星线最低比左右两根都低 ≥2%，k6_low_alt_eps=0.02），二选一即可\n",
         "## 一、收益统计\n",
         md(st),
         "\n## 二、离场方式\n",
         md(sig["exit_way"].value_counts().to_frame("条数").reset_index()),
         "\n## 三、分年表现\n",
         md(yr),
-        f"\n## 四、结论\n",
-        f"- 清仓标准下胜率 {(ex>0).mean()*100:.1f}%，均值 {ex.mean():+.2f}%，平均持有 {sig['exit_day'].mean():.1f} 天",
+        "\n## 四、双通道拆分（净口径 = 收益 − 0.3% 双边成本）\n",
+        md(ch),
+        "\n## 五、结论\n",
+        f"- 清仓标准下毛胜率 {(ex>0).mean()*100:.1f}%，毛均值 {ex.mean():+.2f}%，平均持有 {sig['exit_day'].mean():.1f} 天",
         "- 这是一个**低频抄底策略**，和 V3 多头策略（日均 2.5 条）是两条独立赛道，不混用",
-        "- 未扣交易成本；含幸存者偏差；同日双触按止损处理（保守）",
+        "- 毛口径未扣交易成本；含幸存者偏差；同日双触按止损处理（保守）",
     ]
     with open(os.path.join(out, "回测报告_K6.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines))
