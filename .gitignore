@@ -21,6 +21,8 @@ logs/
 archive/*/dashboard_data/
 # 行情原始 K 线备份（data/ 同性质，可重抓/可回滚，不入库）
 archive/*/bars_suspect_backup/
+archive/*/bars_backup/
+archive/*/bars_backup_sina/
 archive/*/tmp/
 archive/*/output_research/
 archive/*/reports/
@@ -31,7 +33,12 @@ archive/*/reports/
 # 临时调试
 _joby_check.json
 _verify_k6.png
+_av.json
+_tmp_rsp.dat
 scripts/_*.py
+# 例外：日常更新用的正式脚本（新浪替代源、断点续跑）入库
+!scripts/_sina_append.py
+!scripts/_resume_update.py
 
 # Python
 __pycache__/

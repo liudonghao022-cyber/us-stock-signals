@@ -133,6 +133,8 @@ def main():
         g = cand[cand["date"] == dt].sort_values("p", ascending=False)
         di = di_map.get(dt, 0)
         g = g[[di - last.get(c, -10 ** 9) > 5 for c in g["code"]]]   # 同票间隔 >5 个交易日
+        if g.empty:
+            continue   # 当日候选全被同票间隔过滤掉，跳过（避免 iloc[0] 越界）
         n = WEAK_N if bool(g["weak"].iloc[0]) else TOP_N
         if n <= 0:
             continue

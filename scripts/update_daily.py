@@ -2,8 +2,9 @@
 """每日更新：抓数据 → 重算信号 → 重建看板数据。
 
 用法:
-  python scripts/update_daily.py           # 日常（东财增量，~20 分钟）
-  python scripts/update_daily.py --full    # 每周六（Yahoo 全量，~30 分钟）
+  python scripts/update_daily.py              # 日常（东财增量，~20 分钟）
+  python scripts/update_daily.py --full       # 每周六（Yahoo 全量，~30 分钟）
+  python scripts/update_daily.py --skip-fetch # 行情已由 _sina_append.py 等补齐，只重算
 状态写入 output/更新状态.json，供看板轮询。
 """
 import io
@@ -26,8 +27,10 @@ for _s in (sys.stdout, sys.stderr):
     except Exception:  # noqa: BLE001
         pass
 
-STEPS = [
-    ("抓取行情", ["scripts/fetch_daily.py"] + (["--full"] if "--full" in sys.argv else []), 5400),
+STEPS = []
+if "--skip-fetch" not in sys.argv:
+    STEPS.append(("抓取行情", ["scripts/fetch_daily.py"] + (["--full"] if "--full" in sys.argv else []), 5400))
+STEPS += [
     ("重建等权基准", ["scripts/benchmark_forward.py", "--market", "美股"], 900),
     ("重建市场状态", ["-m", "lib.market_state"], 300),
     ("重建市场状态(SPY)", ["-m", "lib.market_state", "--src", "spy"], 300),
