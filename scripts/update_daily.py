@@ -51,6 +51,9 @@ STEPS += [
     # 弱市反弹：2026-12-04 起为独立策略，与每日精选（仅趋势）彻底分开。
     # 两者各跑各的脚本、产出各自的信号表与看板文件，不再合并。
     ("弱市反弹信号", ["scripts/build_weak_rebound.py"], 2400),
+    # 流动性扫荡：独立研究策略，只产自己的信号表与 HTML 报告，不上看板、不并入 combo。
+    ("流动性扫荡信号", ["scripts/build_liquidity_sweep.py"], 2400),
+    ("流动性扫荡回测报告", ["scripts/build_liquidity_report.py"], 120),
     ("重建每日精选看板(仅趋势)", ["scripts/build_daily_model_dashboard.py"], 1200),
     ("重建弱市反弹看板(独立)", ["scripts/build_rebound_dashboard.py"], 900),
     ("重建 D1 看板", ["scripts/build_d1_dashboard.py"], 2400),
