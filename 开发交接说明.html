@@ -93,7 +93,7 @@ ul.clean li{margin:5px 0}
 <tr><td>6</td><td>每日精选</td><td><code>DAILY</code></td><td>ML 模型</td><td>27,493</td><td>47.1%</td><td>signals_daily.js / 每日精选_最终.csv</td><td><span class="tag t-blue">独立</span></td></tr>
 <tr><td>7</td><td>弱市反弹</td><td><code>REBOUND</code></td><td>规则型</td><td>922</td><td>51.5%</td><td>signals_rebound.js</td><td><span class="tag t-blue">独立</span></td></tr>
 <tr><td>8</td><td>SMC 流动性扫荡</td><td><code>SWEEP</code></td><td>规则型</td><td>15,227</td><td>62.07%</td><td>流动性扫荡_信号.csv</td><td><span class="tag t-blue">独立</span></td></tr>
-<tr style="background:#fafbff"><td>A</td><td>主系统现有组合</td><td><code>combo</code></td><td>集合·固定优先级</td><td>15,618</td><td>59.3%</td><td>signals_combo.js</td><td><span class="tag t-ok">生产在用</span></td></tr>
+<tr style="background:#fafbff"><td>A</td><td>主系统组合（R8 状态路由）</td><td><code>combo</code></td><td>集合·强弱市路由</td><td>15,648</td><td>59.0%</td><td>signals_combo.js</td><td><span class="tag t-ok">生产在用</span></td></tr>
 <tr style="background:#fafbff"><td>B</td><td>R8 状态路由组合（D1垫底）</td><td><code>R8</code></td><td>集合·市场状态分流</td><td>15,648</td><td>59.00%</td><td>R8组合/output/R8_信号.csv</td><td><span class="tag t-ok">2026-12-13 定稿</span></td></tr>
 </tbody>
 </table>
@@ -315,14 +315,10 @@ ul.clean li{margin:5px 0}
 
 <section>
 <h2>五、2 个集合策略的组合逻辑</h2>
-<h3>A · 主系统现有 combo（固定优先级，生产在用）</h3>
-<div class="flow">
-<span class="n">D2 = D1</span><span class="arrow">→</span><span class="n">K6</span><span class="arrow">→</span><span class="n">V3</span><span class="arrow">→</span>
-<span class="n">K7</span><span class="arrow">→</span><span class="n">每日精选</span><span class="arrow">→</span><span class="n">弱市反弹</span>
-</div>
-<p class="small">每天把当日所有候选按此优先级排序，取前 3；同档内按 score 降序、同分按建仓价降序。D2=D1 名义同级，但 D1 分数恒 0、D2 分数 23~88，实际 D2 严格优先（D1 仅占 6.8%）。源码 <code>scripts/build_combo_dashboard.py</code>（<code>TIERS</code>、<code>TOP_N=3</code>）。</p>
+<h3>A · 主系统 combo（R8 状态路由 · 2026-12-13 起生产在用）</h3>
+<p class="small"><b>2026-12-13 已切换</b>：生产 combo 从旧的固定优先级改为下方 R8 状态路由规则，与独立包同口径。旧固定优先级（D2=D1→K6→V3→K7→每日精选→弱市反弹）仅保留在 <code>--prio old</code> 对照开关里，默认不再使用。切换后实测 15,648 条 / 净胜率 59.0% / 净均值 +0.680%（切换前 15,600 条 / 59.38% / +0.621%）。</p>
 
-<h3>B · R8 状态路由组合（D1 垫底 · 2026-12-13 定稿）</h3>
+<h3>B · R8 状态路由组合（D1 垫底 · 独立包留档，规则与 A 相同）</h3>
 <table>
 <thead><tr><th>市场状态</th><th>优先级（从左到右取满 3 只）</th></tr></thead>
 <tbody>
@@ -334,7 +330,7 @@ ul.clean li{margin:5px 0}
   "strong": {"D2":0, "SWEEP":1, "K6":2, "V3":3, "K7":4, "DAILY":5, "D1":6},
   "weak":   {"REBOUND":0, "D2":1, "K6":2, "V3":3, "DAILY":4, "D1":5},
 }</pre>
-<p class="small">扫荡仅强市、只做替补（不排第 1）；弱市把反弹提到第 1；D1 强弱市一律排最后补位。弱市照常开仓，只用状态换源，不停手。</p>
+<p class="small">扫荡仅强市、只做替补（不排第 1）；弱市把反弹提到第 1；D1 强弱市一律排最后补位。弱市照常开仓，只用状态换源，不停手。市场状态取 <code>output/市场状态_spy.csv</code> 的 <code>ok</code> 列（SPY 复权收盘 &gt; 200 日均线为强市；前 199 日无均线按弱市）。生产 combo 与 R8 独立包规则完全相同，仅 D2 数据源口径略有差异（生产用 D2 CSV + signals_d2.js 路径合并，独立包用 signals_d2.js 全字段），故约 33 条 D2 在同一天选了不同代码，总量与均值一致。</p>
 
 <h3>集合层聚合伪代码（开发可直接照此实现）</h3>
 <pre><span class="k">for</span> date in 交易日历:
@@ -492,8 +488,8 @@ print(r[["C","MA5","MA10","MA20","MA60","DIF","DEA","MCD","vr","T1","T2","T3","T
 </table>
 <ul class="clean">
 <li>[ ] <code>signals_d1.js</code> 的 s 全为 0、<code>signals_k6.js</code> 的 s 全为 null——变了说明有人加了评分</li>
-<li>[ ] 组合 15,618 条、D2 占 90.5%、D1 占 6.8%——变了说明档位或 TOP_N 被改</li>
-<li>[ ] 净胜率 V3 58.2% / K7 56.0% / K6 56.0% / D1 58.6% / D2 59.2% / 精选 47.1% / 反弹 51.5% / 组合 59.3%</li>
+<li>[ ] 组合 15,648 条、扫荡仅强市替补（2.2%）、D1 垫底（约 2.4%）——变了说明状态路由或 TOP_N 被改</li>
+<li>[ ] 净胜率 V3 58.2% / K7 56.0% / K6 56.0% / D1 58.6% / D2 59.2% / 精选 47.1% / 反弹 51.5% / 组合 59.0%</li>
 <li>[ ] 每条信号 r0~r30 齐全（含 SWEEP）、止盈止损价齐全、source 与 market_state 已填</li>
 </ul>
 <div class="warnbox">本项目为量化研究，仅供内部开发对接使用，不构成投资建议；过往表现不预示未来收益。幸存者偏差、跳空滑点、0.5% 成本下部分策略转负等局限详见总表“已知偏差与成本”。</div>
@@ -505,7 +501,7 @@ print(r[["C","MA5","MA10","MA20","MA60","DIF","DEA","MCD","vr","T1","T2","T3","T
 <li><b>Step 1 · 填市场ID</b>：<code>market_id</code> 用公司内部字段，开发按内部规则填入；历史回测数据不含此字段，不影响策略逻辑。</li>
 <li><b>Step 2 · 补缺失值</b>：score 无分/空值一律填 0；止盈止损价缺失行按第三节出场体系表用所属策略口径重算；SWEEP 按统一口径补齐 r0~r30，与所有策略一致，不开特例。</li>
 <li><b>Step 3 · 按第四节完整规则产出 8 个独立策略的统一 Schema 信号</b>，务必带 <code>source</code> 和 <code>market_state</code>（集合必需）；指标/形态/参数/引擎按第六节实现。</li>
-<li><b>Step 4 · 按第五节伪代码实现集合层</b>：combo 用固定优先级，R8 用状态分流 + D1 垫底。</li>
+<li><b>Step 4 · 按第五节伪代码实现集合层</b>：combo 与 R8 均为同一套状态路由（强弱市分流 + D1 垫底 + 扫荡仅强市替补），生产默认档即此规则；旧固定优先级仅在 <code>--prio old</code> 对照开关保留。</li>
 <li><b>Step 5 · 用 <code>信号字段规范.json</code> 做字段校验</b>，逐条比对必填字段与类型；用第六节 6.8 两个算例自测。</li>
 </ul>
 </section>
