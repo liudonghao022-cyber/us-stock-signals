@@ -55,7 +55,9 @@ def main():
     ap.add_argument("--profile", default="美股",
                     help="参数档：美股(默认,V2) / 美股-V0(改造前) / 美股-V3(精选)")
     ap.add_argument("--start", default="2005-04-01")
-    ap.add_argument("--end", default="2026-11-26")
+    # end 默认取行情最新交易日（SPY 末行），不再写死——否则行情更新后回测仍停在旧日期。
+    # 2026-12-13 修复：原先写死 2026-11-26，导致 V3/K7 信号比行情晚 11 个交易日。
+    ap.add_argument("--end", default="")
     ap.add_argument("--out", default="")
     ap.add_argument("--limit", type=int, default=0, help="只跑前 N 只（排查用）")
     ap.add_argument("--no-ma", action="store_true", help="关闭市场 MA200 过滤")
@@ -63,6 +65,18 @@ def main():
 
     p = profiles.get(args.profile)
     d = mdirs(args.market, create=True)
+
+    if not args.end:
+        # 从 SPY 行情末行取最新交易日作为默认 end
+        import gzip as _gzip
+        _spy = os.path.join(d.bars, "SPY.csv.gz")
+        try:
+            with _gzip.open(_spy, "rt", encoding="utf-8") as _f:
+                _lines = [ln for ln in _f.read().strip().split("\n") if ln.strip()]
+            args.end = _lines[-1].split(",")[0]
+        except Exception:  # noqa: BLE001
+            args.end = "2030-12-31"   # 兜底：不截断（正常不会走到）
+        print(f"回测截止日：{args.end}（取自行情最新交易日）", flush=True)
 
     univ = pd.read_csv(d.universe, dtype=str)
     univ = univ[univ["symbol"].notna() & (univ["symbol"].str.strip() != "")]
