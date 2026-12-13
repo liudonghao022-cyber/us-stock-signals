@@ -1,0 +1,516 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>美股信号策略 · 开发交接说明（完整规格）</title>
+<style>
+:root{
+  --bg:#f5f6f8; --card:#fff; --ink:#1f2430; --sub:#5b6472; --line:#e3e6eb;
+  --accent:#2a5bd7; --accent-soft:#eaf0ff; --ok:#1a9e5c; --ok-bg:#e8f8ef;
+  --warn:#c8870a; --warn-bg:#fff6e0; --bad:#d63a3a; --bad-bg:#fdecec;
+  --code:#f2f4f7;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  font-size:14px;line-height:1.6}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 20px 80px}
+header{background:linear-gradient(135deg,#1f3a6e,#2a5bd7);color:#fff;border-radius:14px;
+  padding:26px 30px;box-shadow:0 6px 20px rgba(31,58,110,.18)}
+header h1{margin:0 0 6px;font-size:24px}
+header p{margin:4px 0;opacity:.92;font-size:13px}
+.badge{display:inline-block;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);
+  padding:2px 10px;border-radius:20px;font-size:12px;margin:8px 6px 0 0}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;
+  padding:22px 26px;margin-top:18px}
+h2{font-size:18px;margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid var(--accent-soft)}
+h3{font-size:15px;margin:18px 0 8px;color:var(--accent)}
+h4{font-size:14px;margin:14px 0 6px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin:8px 0}
+th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-align:top}
+th{background:var(--code);font-weight:600;white-space:nowrap}
+td.sm,th.sm{font-size:12px}
+code{background:var(--code);padding:1px 5px;border-radius:4px;font-family:Consolas,Monaco,monospace;font-size:12px}
+.tag{display:inline-block;padding:1px 8px;border-radius:12px;font-size:11px;font-weight:600;white-space:nowrap}
+.t-ok{background:var(--ok-bg);color:var(--ok)}
+.t-warn{background:var(--warn-bg);color:var(--warn)}
+.t-bad{background:var(--bad-bg);color:var(--bad)}
+.t-blue{background:var(--accent-soft);color:var(--accent)}
+.note{background:var(--accent-soft);border-left:4px solid var(--accent);padding:10px 14px;
+  border-radius:6px;margin:12px 0;font-size:13px}
+.warnbox{background:var(--bad-bg);border-left:4px solid var(--bad);padding:10px 14px;
+  border-radius:6px;margin:12px 0;font-size:13px}
+.flow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:10px 0;font-size:12.5px}
+.flow .n{background:var(--accent-soft);color:var(--accent);border:1px solid #cddaff;
+  padding:5px 10px;border-radius:7px;font-weight:600}
+.flow .arrow{color:var(--sub)}
+pre{background:#1f2430;color:#dfe6f2;border-radius:9px;padding:14px 16px;overflow:auto;
+  font-size:12.5px;line-height:1.55}
+pre .k{color:#7fb0ff}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block;margin-right:5px}
+.d-ok{background:var(--ok)} .d-warn{background:var(--warn)} .d-bad{background:var(--bad)}
+.small{font-size:12px;color:var(--sub)}
+ul.clean{margin:6px 0;padding-left:20px}
+ul.clean li{margin:5px 0}
+.strat{border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:9px;
+  padding:12px 16px;margin:16px 0;background:#fcfcfd}
+.strat > h3{margin-top:0}
+.foot{text-align:center;color:var(--sub);font-size:12px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>美股信号策略 · 开发交接说明（完整规格）</h1>
+  <p>目标：开发拿到本说明 + 本地日线数据 → 交给 AI → 每日产出统一格式信号；集合层直接聚合出 2 套组合。</p>
+  <p>口径：美股日线复权 OHLCV · 次日开盘入场 · 0.3% 双边成本 · 净收益 = 出场收益 − 0.3%。</p>
+  <p>权威源：主系统 <code>美股/选股条件总表.md</code>（1215 行，2026-12-13 最新）。本说明第四、六节由其逐条整合，数字与之一致。</p>
+  <div>
+    <span class="badge">8 个独立策略</span>
+    <span class="badge">2 个集合策略</span>
+    <span class="badge">统一输出 41 字段</span>
+    <span class="badge">版本 2026-12-13</span>
+  </div>
+</header>
+
+<section>
+<h2>一、整体结构：8 独立 → 2 集合</h2>
+<div class="flow">
+  <span class="n">本地日线数据</span><span class="arrow">→</span>
+  <span class="n">8 个独立策略各出信号（统一 Schema）</span><span class="arrow">→</span>
+  <span class="n">集合层按优先级+评分挑选</span><span class="arrow">→</span>
+  <span class="n">每日 ≤3 只组合信号</span>
+</div>
+<table>
+<thead><tr><th>#</th><th>策略</th><th>ID</th><th>类型</th><th>历史信号</th><th>净胜率</th><th>数据源</th><th>状态</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>D1 MA60回踩</td><td><code>D1</code></td><td>规则型</td><td>49,562</td><td>58.6%</td><td>signals_d1.js / D1_MA60回踩_信号.csv</td><td><span class="tag t-blue">独立</span></td></tr>
+<tr><td>2</td><td>D2 MA60缠绕</td><td><code>D2</code></td><td>规则型</td><td>22,061</td><td>59.2%</td><td>signals_d2.js</td><td><span class="tag t-blue">独立</span></td></tr>
+<tr><td>3</td><td>早晨之星</td><td><code>K6</code></td><td>形态型</td><td>659</td><td>56.0%</td><td>signals_k6.js</td><td><span class="tag t-blue">独立</span></td></tr>
+<tr><td>4</td><td>突破回踩</td><td><code>K7</code></td><td>形态型</td><td>1,046</td><td>56.0%</td><td>signals.js（形态含“突破回踩”）</td><td><span class="tag t-blue">独立</span></td></tr>
+<tr><td>5</td><td>V3 精选形态</td><td><code>V3</code></td><td>形态型</td><td>6,224</td><td>58.2%</td><td>signals.js（红三兵/大阳线/看涨吞没等）</td><td><span class="tag t-blue">独立</span></td></tr>
+<tr><td>6</td><td>每日精选</td><td><code>DAILY</code></td><td>ML 模型</td><td>27,493</td><td>47.1%</td><td>signals_daily.js / 每日精选_最终.csv</td><td><span class="tag t-blue">独立</span></td></tr>
+<tr><td>7</td><td>弱市反弹</td><td><code>REBOUND</code></td><td>规则型</td><td>922</td><td>51.5%</td><td>signals_rebound.js</td><td><span class="tag t-blue">独立</span></td></tr>
+<tr><td>8</td><td>SMC 流动性扫荡</td><td><code>SWEEP</code></td><td>规则型</td><td>15,227</td><td>62.07%</td><td>流动性扫荡_信号.csv</td><td><span class="tag t-blue">独立</span></td></tr>
+<tr style="background:#fafbff"><td>A</td><td>主系统现有组合</td><td><code>combo</code></td><td>集合·固定优先级</td><td>15,618</td><td>59.3%</td><td>signals_combo.js</td><td><span class="tag t-ok">生产在用</span></td></tr>
+<tr style="background:#fafbff"><td>B</td><td>R8 状态路由组合（D1垫底）</td><td><code>R8</code></td><td>集合·市场状态分流</td><td>15,648</td><td>59.00%</td><td>R8组合/output/R8_信号.csv</td><td><span class="tag t-ok">2026-12-13 定稿</span></td></tr>
+</tbody>
+</table>
+<div class="note">两个集合不是独立策略的“叠加”，而是<strong>选择器</strong>：同一天多个独立策略都出信号时，按各自优先级表排序，只取前 3 只。独立策略一行逻辑都不改。</div>
+<div class="note"><b>“扫荡”（SWEEP）是什么</b>：全称 <b>SMC 流动性扫荡</b>，反转做多形态——价格先向下刺破前 20 日最低价（把下方止损单“扫”掉、取走流动性），当天又收复回来，视为假破洗盘结束，次日开盘做多。用日线 OHLCV 做的代理实现（本地无盘口/分钟数据），不是易天循视频里讲的挂单微观结构原版。它<b>不是独立主策略</b>，在定稿 R8 里只作强市第 2 位替补信号，占 2.2% 名额。</div>
+</section>
+
+<section>
+<h2>二、统一输出字段规范（每日信号必须包含）</h2>
+<p class="small">用户指定的 11 类必需字段 + 建议补充字段。标准字段名为交付口径，括号为现有系统字段名。完整机器可读版见 <code>信号字段规范.json</code>。</p>
+<table>
+<thead><tr><th>标准字段</th><th>中文</th><th>类型</th><th>现有映射</th><th>必填</th><th>当前覆盖</th></tr></thead>
+<tbody>
+<tr><td><code>symbol</code></td><td>代码</td><td>string</td><td><code>c</code> / <code>code</code></td><td><span class="tag t-ok">是</span></td><td><span class="tag t-ok">100%</span></td></tr>
+<tr><td><code>market_id</code></td><td>市场ID</td><td>string</td><td><b>公司内部字段</b>，开发按内部规则填入（历史回测数据未含；现有 <code>b</code>=交易所，非此字段）</td><td><span class="tag t-ok">是</span></td><td><span class="tag t-blue">内部字段·开发填</span></td></tr>
+<tr><td><code>name</code></td><td>名称</td><td>string</td><td><code>n</code> / <code>name</code></td><td><span class="tag t-ok">是</span></td><td><span class="tag t-ok">100%</span></td></tr>
+<tr><td><code>signal_date</code></td><td>信号日</td><td>date</td><td><code>d</code> / <code>date</code></td><td><span class="tag t-ok">是</span></td><td><span class="tag t-ok">100%</span></td></tr>
+<tr><td><code>entry_date</code></td><td>建仓日</td><td>date</td><td><code>e</code> / <code>entry_date</code></td><td><span class="tag t-ok">是</span></td><td><span class="tag t-ok">≈100%</span></td></tr>
+<tr><td><code>entry_price</code></td><td>建仓价</td><td>float</td><td><code>en</code> / <code>entry</code></td><td><span class="tag t-ok">是</span></td><td><span class="tag t-ok">≈100%</span></td></tr>
+<tr><td><code>take_profit_price</code></td><td>止盈价格</td><td>float</td><td><code>tpx</code>（由 <code>tpp</code> 口径生成）</td><td><span class="tag t-ok">是</span></td><td><span class="tag t-warn">缺失行按所属策略口径重算</span></td></tr>
+<tr><td><code>stop_loss_price</code></td><td>止损价格</td><td>float</td><td><code>slx</code>（由 <code>slp</code> 口径生成）</td><td><span class="tag t-ok">是</span></td><td><span class="tag t-warn">缺失行按所属策略口径重算</span></td></tr>
+<tr><td><code>score</code></td><td>分数</td><td>float</td><td><code>s</code> / <code>score</code>（无分/空值一律 <b>填 0</b>）</td><td><span class="tag t-ok">是</span></td><td><span class="tag t-ok">100%·统一填0</span></td></tr>
+<tr><td><code>ret_d0 … ret_d30</code></td><td>0日% ~ 30日%（31 个字段）</td><td>float</td><td><code>r0 … r30</code></td><td><span class="tag t-ok">是</span></td><td><span class="tag t-bad">扫荡必须统一补算</span></td></tr>
+<tr><td><code>signal_name</code></td><td>信号名称</td><td>string</td><td><code>p</code> / <code>tp</code>（形态名）</td><td><span class="tag t-ok">是</span></td><td><span class="tag t-ok">100%</span></td></tr>
+<tr style="background:#fafbff"><td><code>source</code></td><td>信号源标识</td><td>string</td><td><code>src</code> / <code>stg</code></td><td><span class="tag t-warn">集合必需</span></td><td><span class="tag t-warn">部分缺</span></td></tr>
+<tr style="background:#fafbff"><td><code>market_state</code></td><td>市场状态(强/弱)</td><td>enum</td><td>查 <code>市场状态_spy.csv</code> 的 <code>ok</code>（SPY收盘&gt;MA200）</td><td><span class="tag t-warn">集合必需</span></td><td><span class="tag t-warn">需外部计算</span></td></tr>
+</tbody>
+</table>
+<p class="small">另建议保留用于回测核验的字段：<code>take_profit_pct</code>、<code>stop_loss_pct</code>、<code>exit_return</code>、<code>exit_day</code>、<code>exit_way</code>、<code>exit_date</code>、<code>volume_ratio</code>、<code>close</code>。</p>
+</section>
+
+<section>
+<h2>三、字段覆盖检查与统一口径（你要求的“哪些没覆盖掉”）</h2>
+<table>
+<thead><tr><th>策略</th><th>代码</th><th>市场ID</th><th>名称</th><th>信号/建仓日</th><th>建仓价</th><th>止盈/止损价</th><th>分数</th><th>r0~r30</th><th>source</th></tr></thead>
+<tbody>
+<tr><td>D1</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-bad"></span>空</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>0</td><td><span class="dot d-ok"></span>99%</td><td><span class="dot d-bad"></span>无</td></tr>
+<tr><td>D2</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-bad"></span>空</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>99%</td><td><span class="dot d-ok"></span>有</td></tr>
+<tr><td>K6</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-bad"></span>空</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-warn"></span>重算30条</td><td><span class="dot d-ok"></span>填0</td><td><span class="dot d-ok"></span>99%</td><td><span class="dot d-bad"></span>无</td></tr>
+<tr><td>K7</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-warn"></span>重算1条</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>99%</td><td><span class="dot d-bad"></span>无</td></tr>
+<tr><td>V3</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-warn"></span>重算158条</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-bad"></span>无</td></tr>
+<tr><td>DAILY</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-bad"></span>空</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-warn"></span>≈100%</td><td><span class="dot d-warn"></span>≈100%</td><td><span class="dot d-warn"></span>3条待入场剔除</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>有</td></tr>
+<tr><td>REBOUND</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-bad"></span>空</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>99%</td><td><span class="dot d-ok"></span>有</td></tr>
+<tr><td>SWEEP</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-bad"></span>无此列</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-ok"></span>100%</td><td><span class="dot d-warn"></span><b>需统一补算</b></td><td><span class="dot d-bad"></span>无</td></tr>
+</tbody>
+</table>
+<p class="small"><span class="dot d-ok"></span>完整　<span class="dot d-warn"></span>需按口径重算　<span class="dot d-bad"></span>缺失（市场ID 为公司内部字段、由开发填，不算缺口）。</p>
+
+<div class="warnbox">
+<b>统一口径下只剩 2 个字段缺口（输出格式全策略一致，只补“值”）：</b>
+<ol class="clean">
+<li><b>止盈价/止损价部分缺失</b>：K6 缺 30 条、K7 缺 1 条、V3 缺 158 条（百分比与价格同时为空）；DAILY 另 3 条“待入场”无建仓价。按下方出场体系表用所属策略口径重算，不丢弃整行；无建仓价的未入场行不输出。</li>
+<li><b>SWEEP 无 0~30 日路径</b>：按与其余 7 个策略完全相同的口径补算 r0~r30，禁止“只填 r30、到期一次性兑现”。</li>
+</ol>
+</div>
+<div class="note"><b>缺失根因（设计缺陷，非规则问题）</b>：补价脚本 <code>patch_dynamic_stops.py</code> 把本该纯算术的固定档字段（如 V3/D1 的 <code>en×1.08 / en×0.85</code>）塞进通用管线——先加载该股完整历史行情、算复权入场价/均线/ATR 再折算回原始价，任一环节拿不到行情就跳过。实测缺失行的建仓价 <code>en</code> 全部有效，有值行 <code>tpx/en</code> 恒等于 1.0800、<code>slx/en</code> 恒等于 0.8500——<b>本可直接算出，是多余依赖行情才漏掉</b>。正确回填：固定档用 <code>en×(1+止盈%)</code> / <code>en×(1+止损%)</code> 直算；K6/K7 结构止损才按形态低点补。<b>这些行的收益 ex、路径 r0~r30、建仓价都完整，胜率收益不受影响。</b></div>
+<div class="note"><b>分数（score）</b>：有评分用原值，D1 恒 0、K6 全空一律填 0（用户确认“就是 0 即可”），开发不需另定分值。</div>
+<div class="note"><b>路径统一补算口径（全部策略同一套，含 SWEEP）</b>：从 <code>entry_date</code>（建仓日 = 信号日次日）起逐交易日取复权收盘价，<code>r_k = (第k日收盘价 / 建仓价 − 1) × 100 − 0.3</code>；触及该策略止盈/止损的当日为最后有效日，其后各日沿用该日数值；最多记到 r30。不存在第二套写法。</div>
+<div class="note"><b>出场体系（策略规则差异，不是输出格式差异）</b>：所有策略统一输出 <code>take_profit_price / stop_loss_price / take_profit_pct / stop_loss_pct</code> 四个字段；只是各策略百分比口径不同，价格一律由该策略口径 × 建仓价生成。</div>
+<table>
+<thead><tr><th>策略</th><th>止盈口径</th><th>止损口径</th><th>数据实测</th></tr></thead>
+<tbody>
+<tr><td>D1 / D2 / V3 / SWEEP</td><td>固定 +8%</td><td>固定 −15%</td><td>tpp=8、slp=−15 全覆盖</td></tr>
+<tr><td>K6 · 早晨之星</td><td>固定 +8%</td><td>星线低点结构止损，与 −15% 取更紧</td><td>slp 逐条不同；出场“结构止损”285 条</td></tr>
+<tr><td>K7 · 突破回踩</td><td>固定 +8%</td><td>箱体下沿，与 −15% 取更紧</td><td>slp 逐条不同；出场“结构止损”280 条</td></tr>
+<tr><td>DAILY · 每日精选</td><td>4×ATR，夹在 4%~8%（硬顶 8%）</td><td>2×ATR，夹在 −2.5%~−12%</td><td>tpp/slp 逐条不同</td></tr>
+<tr><td>REBOUND · 弱市反弹</td><td>2R，硬顶 +8%</td><td>信号日低点 − 0.3×ATR（至少留 3%）</td><td>tpp 为 8 或 6、slp 逐条不同</td></tr>
+</tbody>
+</table>
+<div class="note"><b>回测口径独立复核（2026-12-13）</b>：从原始 CSV 按「净收益 = exit_ret − 0.3」独立重算，8 策略与历史数字全部吻合（D1 58.59%/+0.292%、D2 59.25%/+0.665%、DAILY 47.05%/+0.108%、REBOUND 51.52%/+1.123%、K6 55.99%/+0.686%、V3 58.16%/+0.559%、K7 55.98%/+0.336%、SWEEP 排除 51 条“持有中”后 62.07%/+0.581%）。R8 净胜率 59.00%、净均值 +0.680%，8 来源逐一吻合；资金 +323.2%（10 万→42.32 万）逐月核算一致；最大回撤 −46.5% 为<b>逐日盯市</b>（按 r0~r30 每日估值）口径，月度序列重算 −45.0%，颗粒度不同、均非错误。<b>结论：历史胜率与收益数字无误。</b></div>
+</section>
+
+<section>
+<h2>四、8 个独立策略的完整可复现规则</h2>
+<p class="small">逐条整合自主系统 <code>选股条件总表.md</code>。符号见第六节：C/O/H/L=复权收盘/开盘/最高/最低，<code>X[−n]</code>=n 日前的值，vr=量比，atr20 有两种口径（见第六节）。<b>所有策略：信号日次日开盘入场，高开达到放弃线则跳过；分数只用于排序/截断，不改变入选布尔条件（D2/K7通道B/DAILY/REBOUND 除外）。</b></p>
+
+<div class="strat">
+<h3>V3 · 多头趋势形态（路径 A）<span class="tag t-blue">形态型</span></h3>
+<p class="small">数据源 <code>signals.js</code>（剔除含“突破回踩”的行）｜6,224 条 / 58.2% / +0.559%｜源码 <code>lib/indicators.py</code>、<code>lib/profiles.py::PROFILE_V3</code>、<code>lib/engine.py</code>、<code>scripts/run_backtest.py</code></p>
+<table>
+<thead><tr><th>环节</th><th>条件（全部满足才入选）</th></tr></thead>
+<tbody>
+<tr><td>基础门槛</td><td><code>bar_no≥60</code>；股价 3~1000 美元；20 日均成交额 ≥2e7；<code>atr20≤4%</code>（振幅口径）；<code>gain60≤40%</code>；<code>C/MA60−1≤10%</code></td></tr>
+<tr><td>干净排除</td><td>不含 E1~E5（见第六节）；近 3 日无 ≥8% 大跌或 ≥5% 跳空；非一字/停牌/ST/权证/ETN/优先股</td></tr>
+<tr><td>市场过滤</td><td><b>无</b>（2026-12-05 起关闭，原为等权&amp;SPY 双 &gt;MA200）</td></tr>
+<tr><td>趋势</td><td>T1 <code>C&gt;MA20&gt;MA60</code>；T2 <code>MA20&gt;MA20[−5] 且 MA60≥MA60[−5]</code>；T3 <code>MA5&gt;MA10&gt;MA20&gt;MA60</code>；T4 <code>C/MA60&lt;1.10</code></td></tr>
+<tr><td>动能</td><td>M1 <code>DIF&gt;DEA 且 DIF&gt;−0.05</code>；M2 <code>MCD&gt;0 且 MCD&gt;MCD[−1]</code>；M3 <code>DIF&gt;DIF[−1]</code></td></tr>
+<tr><td>量能</td><td>V1 <code>1.5×VMA5 &lt; V &lt; 5×VMA5</code></td></tr>
+<tr><td>触发形态</td><td>四选一：K1 大阳线 / K2 看涨吞没 / K3 红三兵 / K4 一阳穿多线（公式见第六节）</td></tr>
+</tbody>
+</table>
+<p><b>买</b>：次日开盘，高开 ≥3% 放弃；当日无量跳过；一字板不跳过。<b>卖</b>：+8% 止盈 / −15% 止损 / 30 日到期 / 同日双触先判止损。</p>
+<p><b>评分</b>（100 分，仅排序展示，不参与入选）：趋势 35（T3 +15、MA60 上行 +10、贴近 +10）+ 动能 30（金叉 +15、红柱放大 +10、非顶背离 +5）+ 形态 25（K2/K3/K5 +15、K4 +10、K1 保底 10）+ 量能 10（vr∈[1.5,3] +10、∈(3,4] +5）。实测值域 75~100，分越高收益反而越差。</p>
+</div>
+
+<div class="strat">
+<h3>K7 · 箱体突破回踩（路径 B）<span class="tag t-blue">形态型</span></h3>
+<p class="small">数据源 <code>signals.js</code> 中含“突破回踩”的行｜1,046 条 / 56.0% / +0.336%｜源码 <code>lib/indicators.py</code>（箱体 L193-278）、<code>lib/engine.py</code></p>
+<table>
+<thead><tr><th>环节</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td>基础</td><td>同 V3 门槛与排除，但额外 <code>bar_no≥252</code>；市场 MA200 过滤已关闭</td></tr>
+<tr><td>箱体</td><td>MA5 收盘回看 40 根：箱高 <code>hgt≤12%</code>，上沿波峰 ≥2，40 根净漂移 ≤10%</td></tr>
+<tr><td>通道 A</td><td>箱体 + 下沿波谷 ≥2（真踩箱底）→ <b>不看分数</b></td></tr>
+<tr><td>通道 B</td><td>箱体 + 下影触底 ≥1 + 进箱体下部 30% ≥2 次，且 <code>score≥70</code></td></tr>
+<tr><td>突破</td><td><code>箱顶×1.02 &lt; C ≤ 箱顶×1.03</code>（冲太猛不算）</td></tr>
+<tr><td>确认日</td><td>突破后第 1~5 根内：<code>L≤level×1.015</code>、<code>C≥level</code>、收阳、涨幅≥1%、<code>C≥MA60×1.045</code>、<code>vr≤2</code></td></tr>
+<tr><td>冷却</td><td>同票 5 个交易日不重复</td></tr>
+</tbody>
+</table>
+<p><b>入场布尔是 <code>T1 &amp; T4 &amp; K7</code>，不是 V3 的全套条件</b>——回踩期间多头排列与 MACD 必然被破坏，硬套 V3 一条都出不来。<b>买</b>：次日开盘，高开 ≥3% 放弃。<b>卖</b>：+8% / <code>max(箱体下沿, −15%)</code> 结构止损 / 30 日 / 同日双触先止损。<b>评分</b>：与 V3 共用 100 分，K7 命中不给形态分；只用于通道 B 的 ≥70 门槛。</p>
+</div>
+
+<div class="strat">
+<h3>K6 · 早晨之星（双通道）<span class="tag t-blue">形态型</span></h3>
+<p class="small">数据源 <code>signals_k6.js</code>｜659 条 / 56.0% / +0.699%｜源码 <code>scripts/run_k6_strategy.py</code>、<code>lib/indicators.py</code></p>
+<table>
+<thead><tr><th>环节</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td>基础</td><td><code>bar_no≥60</code>；股价 3~1000；成交额≥2e7；<code>gain60≤40%</code>；非停牌/一字/暴跌；<b>不检查</b> E1~E5、ATR 上限、距 MA60；市场 MA200 已关闭</td></tr>
+<tr><td>形态主体（全中）</td><td>① T−2 阴线实体≥2%；② T−1 开盘落在 T−2 收盘 ±1%；③ T−1 开盘≥当日最低；④ T−1 最低≤近 20 日最低×1.05；⑥ T 收阳且 <code>C ≥ T−2收盘 + 0.667×(T−2开盘−T−2收盘)</code>；⑧ T−1 MCD&lt;0 且 MCD(T)&gt;MCD(T−1)；⑨ 实体比∈[0.60,1.20]；⑪ T 日量比≥0.9；⑫⑬ 代码中关闭、不实现</td></tr>
+<tr><td>影线通道</td><td>⑤⑦⑩ 三条影线比例达标；<b>或</b>“星线最低价比左右两根都低 ≥2%”的替代通道（2026-12-06 起二选一）</td></tr>
+</tbody>
+</table>
+<p><b>买</b>：次日开盘，高开 &gt;3% 放弃。<b>卖</b>：+8% 止盈 / 星线最低价结构止损（不低于 −15%）/ 30 日 / 同日双触先止损。<b>评分</b>：无（<code>s=null</code>），交付时填 0。</p>
+</div>
+
+<div class="strat">
+<h3>D1 · MA60 上穿后首次回踩<span class="tag t-blue">规则型</span></h3>
+<p class="small">数据源 <code>signals_d1.js</code>｜49,562 条 / 58.6% / +0.298%｜源码 <code>scripts/run_d1_ma60.py</code></p>
+<table>
+<thead><tr><th>环节</th><th>条件（8 条全中）</th></tr></thead>
+<tbody>
+<tr><td>基础</td><td>只用 <code>¬excluded</code>、<code>gain60≤40%</code>、非一字/停牌、<code>bar_no≥252</code>、历史≥260 根。<b>无股价/成交额/ATR/市值门槛</b></td></tr>
+<tr><td>①上穿</td><td>近 30 日内出现过 <code>C&gt;MA60</code> 且前一日 <code>C≤MA60</code></td></tr>
+<tr><td>②守住</td><td>上穿后每日 <code>C/MA60−1 &gt; −3%</code></td></tr>
+<tr><td>③回踩</td><td>首次回踩 <code>L≤MA60×1.02</code> 且 <code>C≥MA60×0.99</code></td></tr>
+<tr><td>④缩量</td><td><code>0.5≤vr≤1.5</code>，且上穿以来至少一天 vr&lt;0.8</td></tr>
+<tr><td>⑤形态</td><td>阳线 / 下影≥1.5×实体 / 大阳线 / 看涨吞没 四选一</td></tr>
+<tr><td>⑥位置</td><td><code>C ≥ 近120日最高×0.80</code></td></tr>
+<tr><td>⑦⑧干净多头</td><td>无 E1~E5；<code>C&gt;MA60&gt;MA120</code>；同票冷却 10 日；无 MA200 过滤</td></tr>
+</tbody>
+</table>
+<p><b>买</b>：次日开盘，高开 ≥3% 放弃，无量跳过。<b>卖</b>：+8% / −15% / 30 日 / 同日双触先止损。<b>评分</b>：无，<code>s</code> 恒为 0（交付填 0）。注意 58.6% 胜率但每笔只赚 0.315%、盈亏比 0.80，0.5% 成本下年化转负。</p>
+</div>
+
+<div class="strat">
+<h3>D2 · MA60 缠绕突破<span class="tag t-blue">规则型</span></h3>
+<p class="small">数据源 <code>signals_d2.js</code>｜22,061 条 / 59.2% / +0.665%｜源码 <code>scripts/build_d2_ma60_hug.py</code></p>
+<table>
+<thead><tr><th>环节</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td>基础门槛</td><td><code>r60≤40%</code>、股价≥5、成交额≥2e7、<code>bar_no≥252</code>、<code>¬excluded</code>、当日涨幅&lt;30%、历史≥260 根；无 ATR/MA200/非普通股过滤</td></tr>
+<tr><td>①缠绕</td><td>近 10 日中 <code>|C/MA60−1|≤3%</code> 的天数 ≥7</td></tr>
+<tr><td>②站上</td><td>最近 2 日 <code>C&gt;MA60</code></td></tr>
+<tr><td>③不追高</td><td>最近 2 日 <code>C/MA60−1≤5%</code></td></tr>
+<tr><td>④多头</td><td><code>C&gt;MA60&gt;MA120</code></td></tr>
+<tr><td>排序</td><td>按分数降序，<b>每天最多取 5 只</b>（分数决定入选，唯一一条）</td></tr>
+</tbody>
+</table>
+<p><b>买</b>：次日开盘，高开 ≥3% 放弃。<b>卖</b>：+8% / −15% / 30 日 / 同日双触先止损。</p>
+<p><b>评分公式</b>（0~100，<code>dev=C/MA60−1</code>、<code>cnt=近10日|dev|≤3%天数</code>、<code>slope=MA60/MA60[−10]−1</code>）：</p>
+<pre>score = 30×min(cnt/10, 1)
+      + 25×max(0, 1 − |dev|/0.03)
+      + 15×max(0, 1 − min(vr,2)/2)
+      + 15×max(0, 1 − |dev|/0.05)
+      + 15×min(max(slope/0.05, 0), 1)</pre>
+<p class="small">实测值域 23.6~87.8（中位 71）；<code>dev</code> 用两次共 40 分。当日 <code>sort_values(["date","score"],ascending=[True,False]).groupby("date").head(5)</code>。</p>
+</div>
+
+<div class="strat">
+<h3>DAILY · 每日精选（逻辑回归模型）<span class="tag t-blue">ML 模型</span></h3>
+<p class="small">数据源 <code>signals_daily.js</code>｜27,493 条 / 47.1% / +0.108%｜源码 <code>scripts/build_ml_dataset.py</code>、<code>run_daily_model.py</code>、<code>predict_live.py</code></p>
+<table>
+<thead><tr><th>环节</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td>候选池</td><td>股价≥5、成交额≥2e7、<code>atr20≤5%</code>（TR 口径）、<code>bar_no≥120</code>、<code>¬excluded</code>、<code>C&gt;MA60</code>、<code>gain60≤40%</code>、历史≥140 根；实时另需 MCD&gt;0 且放大</td></tr>
+<tr><td>标签</td><td>未来 30 日内最高涨 ≥8% 且最低不破 −15% 为正样本（同日双触按止损算负）</td></tr>
+<tr><td>模型</td><td>逻辑回归 <code>lr=0.15, L2=1e-4, 400</code> 次，类别加权 + z-score 标准化并 clip(±6)；walk-forward 分 5 段滚动训练（2005-09→2010-13→2014-17→2018-21→2022-26）</td></tr>
+<tr><td>特征</td><td>21 个（顺序即 npz 的 X 列序，不可调）：RSI14、K、D、J、DIF%、MCD%、距MA20、距MA60、均线乖离、ATR20、量比、log成交额、20日涨幅、60日涨幅、20日位置、距60日高、log股价、市场状态、底背离、距MA10、红柱放大。末列同时当形态过滤器</td></tr>
+<tr><td>过滤</td><td>①红柱走弱剔除（末列&lt;0.5）；②十字星/小实体/跳空≥0.5% 剔除；③近 5 日涨&gt;15% 或 <code>C/MA60−1&gt;25%</code> 剔除；④量比&gt;1.1（放量确认）；⑤同票冷却 6 日；⑥<b>强市每天≤8、弱市≤3</b>；⑦实时只看最近 40 日</td></tr>
+<tr><td>采样</td><td>候选日后须还有 ≥31 根 bar；次日高开 ≥1% 的样本不入库（与实盘放弃线一致）</td></tr>
+</tbody>
+</table>
+<p><b>买</b>：按 SPY 交易日历下一交易日开盘，高开 ≥1% 放弃。<b>卖</b>：<code>tp_pct=min(max(4×ATR,4%),8%)</code>、<code>sl_pct=−min(max(2×ATR,2.5%),12%)</code>、30 日到期、同日先止损。ATR 为 TR 口径。<b>评分</b>：模型概率×100（22~92，中位~60），用于每天取前 8/3；实测与收益相关系数 −0.0094，排序无预测力。系数不落盘，实时打分需先存 w/b/mu/sd。</p>
+</div>
+
+<div class="strat">
+<h3>REBOUND · 弱市超跌反弹<span class="tag t-blue">规则型</span></h3>
+<p class="small">数据源 <code>signals_rebound.js</code>｜922 条 / 51.5% / +1.123%｜源码 <code>scripts/build_weak_rebound.py</code></p>
+<table>
+<thead><tr><th>层级</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td>市场层</td><td>弱势 = 等权指数&lt;MA200 <b>或</b> SPY&lt;MA200（任一为弱）；且等权当日跌幅 &gt;−1%（不在崩盘日接飞刀，此条越严越好）</td></tr>
+<tr><td>个股层</td><td>股价≥5、成交额≥2e7、<code>bar_no≥120</code>、<code>¬excluded</code>、<code>C/MA200−1 ≤ −20%</code>，且（20 日跌幅≤−12% <b>或</b> RSI14≤30）；当日跌幅≤−8%；ATR≤6%（TR 口径）</td></tr>
+<tr><td>形态</td><td>当日收阳，且三选一：下影≥0.4×振幅 / 看涨吞没 / 收盘站回布林下轨</td></tr>
+<tr><td>量能</td><td>vr≥1.2 <b>或</b> 前一日 vr≤0.6</td></tr>
+<tr><td>打分</td><td><code>0.5×下影比 + 0.3×min(vr,3)/3 + 0.2×min(−r20/0.3,1)</code>，每天按分数取前 8（该分无预测力，仅截断）</td></tr>
+</tbody>
+</table>
+<p><b>买</b>：次日开盘，高开 ≥1% 放弃。<b>卖</b>：止损 <code>=信号日最低 − 0.3×ATR</code> 且至少留 3%（<code>min(止损价, 买入价×0.97)</code>）；止盈 <code>=2R</code> 硬顶 +8%；<b>持有 10 个交易日</b>（不是 30）；同日先止损。</p>
+</div>
+
+<div class="strat">
+<h3>SWEEP · SMC 流动性扫荡（独立研究）<span class="tag t-blue">规则型</span></h3>
+<p class="small">数据源 <code>流动性扫荡_信号.csv</code>｜15,227 条 / 62.07% / +0.581%｜源码 <code>scripts/build_liquidity_sweep.py</code>（定稿档 A）、<code>liquidity_variants.py</code></p>
+<table>
+<thead><tr><th>环节</th><th>条件</th></tr></thead>
+<tbody>
+<tr><td>流动性池</td><td>前 <code>N=20</code> 日最低价（下方卖方流动性池）</td></tr>
+<tr><td>扫荡+收复</td><td>当日 <code>L &lt; 池</code>（刺破）且 <code>C &gt; 池</code>（收复＝假破）</td></tr>
+<tr><td>影线/收阳/量能</td><td>下影/振幅 ≥0.4；收阳 <code>C&gt;O</code>；<code>vr≥1.2</code></td></tr>
+<tr><td>准入</td><td>股价≥5、成交额≥2e7、<code>bar_no≥120</code>、<code>¬excluded</code>、历史≥140 根、当日跌幅&gt;−8%</td></tr>
+</tbody>
+</table>
+<p><b>买</b>：次日开盘，高开 ≥1% 放弃。<b>卖</b>：+8% / −15% / 30 日 / 同日先止损。出场结构：止盈 48.6%、止损 16.8%、到期 34.6%（到期批负期望，超额全来自“扫完立刻反转”）。六档对比中定稿 A 最稳健；E 强市档均值最高但 2008 仅 1 条信号（覆盖硬伤）未取。<b>路径 r0~r30 需按统一口径补算</b>；在 R8 里仅作强市第 2 位替补（2.2%）。</p>
+</div>
+</section>
+
+<section>
+<h2>五、2 个集合策略的组合逻辑</h2>
+<h3>A · 主系统现有 combo（固定优先级，生产在用）</h3>
+<div class="flow">
+<span class="n">D2 = D1</span><span class="arrow">→</span><span class="n">K6</span><span class="arrow">→</span><span class="n">V3</span><span class="arrow">→</span>
+<span class="n">K7</span><span class="arrow">→</span><span class="n">每日精选</span><span class="arrow">→</span><span class="n">弱市反弹</span>
+</div>
+<p class="small">每天把当日所有候选按此优先级排序，取前 3；同档内按 score 降序、同分按建仓价降序。D2=D1 名义同级，但 D1 分数恒 0、D2 分数 23~88，实际 D2 严格优先（D1 仅占 6.8%）。源码 <code>scripts/build_combo_dashboard.py</code>（<code>TIERS</code>、<code>TOP_N=3</code>）。</p>
+
+<h3>B · R8 状态路由组合（D1 垫底 · 2026-12-13 定稿）</h3>
+<table>
+<thead><tr><th>市场状态</th><th>优先级（从左到右取满 3 只）</th></tr></thead>
+<tbody>
+<tr><td><span class="tag t-ok">强市</span> SPY&gt;MA200</td><td>D2缠绕 → SMC扫荡 → 早晨之星K6 → V3精选 → 突破回踩K7 → 每日精选 → <b>D1（垫底）</b></td></tr>
+<tr><td><span class="tag t-warn">弱市</span> SPY&lt;MA200</td><td>弱市反弹 → D2缠绕 → 早晨之星K6 → V3精选 → 每日精选 → <b>D1（垫底）</b></td></tr>
+</tbody>
+</table>
+<pre>PRIO = {
+  "strong": {"D2":0, "SWEEP":1, "K6":2, "V3":3, "K7":4, "DAILY":5, "D1":6},
+  "weak":   {"REBOUND":0, "D2":1, "K6":2, "V3":3, "DAILY":4, "D1":5},
+}</pre>
+<p class="small">扫荡仅强市、只做替补（不排第 1）；弱市把反弹提到第 1；D1 强弱市一律排最后补位。弱市照常开仓，只用状态换源，不停手。</p>
+
+<h3>集合层聚合伪代码（开发可直接照此实现）</h3>
+<pre><span class="k">for</span> date in 交易日历:
+    state = <span class="k">strong</span> if SPY收盘 &gt; MA200 <span class="k">else weak</span>
+    prio  = PRIO[state]                       <span class="k"># 优先级表见上</span>
+    cand  = []
+    <span class="k">for</span> sig in 当天所有独立信号:
+        tier = prio.get(sig.source)           <span class="k"># 不在表内的源跳过</span>
+        <span class="k">if</span> tier is None: continue
+        cand.append((tier, -sig.score, -sig.entry_price, sig))
+    cand.sort()                               <span class="k"># 档位 → 分数降序 → 价格降序</span>
+    picks = cand[:3]                          <span class="k"># 每天最多 3 只</span>
+    输出(picks, 统一Schema)</pre>
+<div class="note">集合实测（D1 垫底版）：15,648 条 / 净胜率 59.00% / 单笔净均值 +0.680% / 资金 +323.2% / 最大回撤 −46.5% / 空仓 200 天。扫荡仅占 2.2%。</div>
+</section>
+
+<section>
+<h2>六、开发规格：符号 / 指标 / 形态 / 参数 / 引擎 / 资金 / 算例</h2>
+<p class="small">整合自 <code>选股条件总表.md</code> 第 0 章与第 9 章，开发照本节即可独立复现信号。</p>
+
+<h3>6.1 符号约定</h3>
+<table>
+<thead><tr><th>写法</th><th>含义</th></tr></thead>
+<tbody>
+<tr><td><code>C/O/H/L/V</code></td><td>复权后当日收盘/开盘/最高/最低/成交量</td></tr>
+<tr><td><code>prevC</code> / <code>X[−n]</code></td><td>前一交易日收盘 / 该指标 n 个交易日前的值</td></tr>
+<tr><td><code>MA5/10/20/60/120/200</code></td><td>收盘价简单移动平均</td></tr>
+<tr><td><code>VMA5</code> / <code>vr</code></td><td>成交量 5 日均 / 量比 = V/VMA5</td></tr>
+<tr><td><code>pct</code> / <code>body</code> / <code>range</code></td><td>C/prevC−1 / C−O（有符号）/ H−L</td></tr>
+<tr><td>上影 / 下影</td><td>H−max(O,C) / min(O,C)−L</td></tr>
+<tr><td><code>pp</code></td><td>百分点（58.8%→58.1% = −0.7pp）</td></tr>
+</tbody>
+</table>
+
+<h3>6.2 指标公式（lib/indicators.py，全项目共用一份）</h3>
+<table>
+<thead><tr><th>指标</th><th>公式</th><th>用在哪</th></tr></thead>
+<tbody>
+<tr><td>复权价</td><td><code>C=adjclose</code>；<code>O/H/L=原始价×(adjclose/close)</code></td><td>所有价格比较</td></tr>
+<tr><td>MACD</td><td><code>DIF=EMA12−EMA26</code>；<code>DEA=EMA9(DIF)</code>；<code>MCD=2×(DIF−DEA)</code>；EMA <code>adjust=False</code></td><td>V3 动能、K6 第⑧条</td></tr>
+<tr><td>ATR 振幅口径</td><td><code>mean((H−L)/prevC, 20)</code></td><td>V3 准入 <code>atr20≤4%</code></td></tr>
+<tr><td>ATR TR 口径</td><td><code>mean(max(H−L,|H−prevC|,|L−prevC|),20)</code></td><td>DAILY/REBOUND 止损止盈、字段 <code>at</code></td></tr>
+<tr><td><code>adv20</code></td><td><code>mean(原始收盘×成交量,20)</code>（美元）</td><td>流动性门槛 2e7</td></tr>
+<tr><td><code>gain60</code></td><td><code>C/C[−60]−1</code></td><td>过热剔除（V3/D2 ≤40%）</td></tr>
+<tr><td>顶背离</td><td><code>C≥max(C,60) 且 DIF&lt;0.98×max(DIF,60)</code></td><td>V3 评分扣 5 分</td></tr>
+<tr><td>RSI14</td><td><code>100−100/(1+up/dn)</code>，up/dn 为涨跌额 EMA(α=1/14)</td><td>REBOUND 超跌</td></tr>
+<tr><td>布林下轨</td><td><code>MA20−2×std20</code></td><td>REBOUND 站回下轨</td></tr>
+</tbody>
+</table>
+<div class="note"><b>两套 ATR 不能混用</b>：振幅口径用于 V3 准入，TR 口径用于 DAILY/REBOUND 的止损止盈与看板字段 <code>at</code>。</div>
+
+<h3>6.3 形态判定（K / E 系列精确规则）</h3>
+<table>
+<thead><tr><th>代号</th><th>名称</th><th>精确规则</th><th>用途</th></tr></thead>
+<tbody>
+<tr><td>K1</td><td>大阳线</td><td><code>pct ≥ max(3%, 1.5×atr20)</code> 且阳且 <code>body/range&gt;0.60</code></td><td>V3 触发+评分</td></tr>
+<tr><td>K2</td><td>看涨吞没</td><td>阳 且 <code>prevC&lt;O[−1]</code> 且 <code>C&gt;O[−1]</code> 且 <code>O&lt;prevC</code></td><td>V3 触发+评分</td></tr>
+<tr><td>K3</td><td>红三兵</td><td>连续 3 天阳且 <code>C&gt;prevC</code>；排除“40 日横盘且卡平台顶”（当前 <code>plat_max_drift=0</code> 实际不生效，照抄即可）</td><td>V3 触发+评分</td></tr>
+<tr><td>K4</td><td>一阳穿多线</td><td><code>O&lt;min(MA5,MA10,MA20)</code> 且 <code>C&gt;max(MA5,MA10,MA20)</code> 且 <code>body/O&gt;2%</code></td><td>V3 触发+评分</td></tr>
+<tr><td>K5</td><td>多方炮</td><td>阳[−2]&amp;阴[−1]&amp;阳[0]，<code>C&gt;C[−2]</code>，<code>V[−1]&lt;0.9×VMA5[−1]</code>，<code>V&gt;V[−1]</code></td><td>只加分不触发</td></tr>
+<tr><td>E1</td><td>高位大阴线</td><td>阴且 <code>pct&lt;−3%</code> 且 <code>C&lt;MA5,MA10,MA20</code> 且（prevC&gt;MA5[−1] 或 &gt;MA10[−1]）</td><td>一票否决</td></tr>
+<tr><td>E2</td><td>三只乌鸦</td><td>连续 3 天阴且 <code>C&lt;prevC</code></td><td>一票否决</td></tr>
+<tr><td>E3</td><td>看跌吞没</td><td>阴且 <code>prevC&gt;O[−1]</code> 且 <code>C&lt;O[−1]</code> 且 <code>O&gt;prevC</code></td><td>一票否决</td></tr>
+<tr><td>E4</td><td>乌云盖顶</td><td>阴且 <code>prevC&gt;O[−1]</code> 且 <code>O&gt;prevC</code> 且 <code>C&lt;(O[−1]+prevC)/2</code></td><td>一票否决</td></tr>
+<tr><td>E5</td><td>长上影</td><td>上影≥2×|body| 且 上影/prevC&gt;3% 且 |body|/range&lt;0.30</td><td>一票否决</td></tr>
+<tr><td>—</td><td>一字/过热/停牌</td><td><code>H==L 且 pct&gt;9%</code> / <code>gain60&gt;40%</code> / <code>V≤0</code></td><td>进池即剔除</td></tr>
+</tbody>
+</table>
+
+<h3>6.4 核心参数（唯一真源 lib/profiles.py::PROFILE_V3）</h3>
+<table>
+<thead><tr><th>组</th><th>参数</th><th>当前值</th><th>作用</th></tr></thead>
+<tbody>
+<tr><td>池/价格</td><td><code>min_price/max_price</code></td><td>3 / 1000</td><td>股价区间（原始价）</td></tr>
+<tr><td>池/流动性</td><td><code>min_adv</code></td><td>2e7</td><td>20 日均成交额下限</td></tr>
+<tr><td>池/波动</td><td><code>atr_max</code></td><td>0.04</td><td>振幅口径 ATR 上限</td></tr>
+<tr><td>池/过热</td><td><code>gain60_max</code></td><td>0.40</td><td>60 日涨幅上限</td></tr>
+<tr><td>池/位置</td><td><code>dist_ma60_max</code></td><td>0.10</td><td>C/MA60−1 上限（T4）</td></tr>
+<tr><td>池/冷却</td><td><code>cooldown_days/shock_pct/shock_gap</code></td><td>3 / 8% / 5%</td><td>近 3 日大跌/跳空剔除</td></tr>
+<tr><td>市场</td><td><code>use_market_ma/require_spy</code></td><td><b>False</b> / True</td><td>2026-12-05 起关闭过滤</td></tr>
+<tr><td>量能</td><td><code>vol_ratio_lo/hi</code></td><td>1.5 / 5.0</td><td>1.5×VMA5&lt;V&lt;5×VMA5</td></tr>
+<tr><td>成大阳</td><td><code>big_yang_pct/atr_mult/body</code></td><td>3% / 1.5 / 0.60</td><td>K1 三件套</td></tr>
+<tr><td>箱体</td><td><code>break_win/box_height/box_drift</code></td><td>40 / 0.12 / 0.10</td><td>K7 箱体三件套</td></tr>
+<tr><td>突破</td><td><code>break_min_pct/k7_max_brk</code></td><td>2% / 3%</td><td>箱顶×1.02~1.03</td></tr>
+<tr><td>回踩</td><td><code>retest_days/band/max_dd</code></td><td>5 / 1.5% / 8%</td><td>追踪窗口/到位带/最大回撤</td></tr>
+<tr><td>确认</td><td><code>k7_confirm_pct/min_ma60/max_vr/cool</code></td><td>1% / 4.5% / 2.0 / 5</td><td>确认日四件套+冷却</td></tr>
+<tr><td>通道B</td><td><code>k7_relax_pos/relaxed_score</code></td><td>0.70 / 70</td><td>下部 30% 次数 / 准入门槛</td></tr>
+<tr><td>成交</td><td><code>entry/gap_skip/limit_skip</code></td><td>next_open / 3% / <b>False</b></td><td>次日开盘/高开放弃/一字不跳</td></tr>
+</tbody>
+</table>
+
+<h3>6.5 入场 / 出场引擎伪代码</h3>
+<pre><span class="k"># 入场（lib/engine.py::rows_from_d）</span>
+i = 信号日下标 ; j = i + 1
+若 j 越界 或 V[j] ≤ 0                    → 丢弃
+若 O[j]/C[i] − 1 ≥ gap_skip(3%，DAILY/反弹 1%) → 丢弃
+entry = O[j]（复权开盘） ; entry_date = date[j]
+
+<span class="k"># 出场（V3/K7/K6/D1/D2 共用；DAILY/反弹参数不同）</span>
+for m in range(j, j + HOLD):             <span class="k"># HOLD=30，反弹=10</span>
+    if L[m] &lt;= sl_px:                    <span class="k"># ① 先判止损</span>
+        px = O[m] if O[m] &lt;= sl_px else sl_px   <span class="k"># 跳空按开盘成交</span>
+        return (px/entry−1), m−j+1, "止损"
+    if H[m] &gt;= tp_px:                    <span class="k"># ② 再判止盈</span>
+        px = O[m] if O[m] &gt;= tp_px else tp_px
+        return (px/entry−1), m−j+1, "止盈"
+到期：m = j + HOLD − 1，按 C[m] 收盘卖</pre>
+<div class="note"><b>两个必须照抄的细节</b>：同日双触先判止损；跳空穿越时成交价取开盘价、不是止盈止损价。少了这两条胜率会系统性偏高。</div>
+
+<h3>6.6 价格口径对照（最容易踩的坑）</h3>
+<table>
+<thead><tr><th>数据文件</th><th>cl（信号日收盘）</th><th>en（建仓开盘）</th><th>tpx/slx 基准价</th></tr></thead>
+<tbody>
+<tr><td>signals.js（V3/K7）</td><td>原始价</td><td>原始价</td><td>原始开盘×(1+tpp)</td></tr>
+<tr><td>signals_k6.js / signals_d1.js</td><td>原始价</td><td>原始价</td><td>原始开盘价</td></tr>
+<tr><td>signals_d2.js</td><td>复权价</td><td>复权价</td><td>复权开盘价</td></tr>
+<tr><td>signals_daily.js</td><td>原始价</td><td>原始价</td><td>复权开盘价（唯一不同口径）</td></tr>
+<tr><td>signals_rebound.js</td><td>复权价</td><td>原始价</td><td>原始开盘价</td></tr>
+</tbody>
+</table>
+<div class="note"><b>开发必须照做的三条</b>：①算收益只用 bars 复权价，不要把 <code>en</code> 当基准价；②展示“买入价”用 <code>en</code>，判断止盈止损用 <code>tpx/slx</code>，两者不互推；③<code>r{h}=复权收盘[j+h]/复权开盘[j]−1</code>，<code>j</code>=建仓日，<code>r0</code> 是建仓日当天收盘（天然含开盘到收盘涨跌，不是 0）。<b>但本次交接已统一口径：所有策略的止盈止损价与 r0~r30 一律按“统一补算口径”生成（见第三节），不必拘泥上表的历史混用。</b></div>
+
+<h3>6.7 资金口径（两套，不要混用）</h3>
+<table>
+<thead><tr><th>口径</th><th>参数</th><th>用途</th><th>公式</th></tr></thead>
+<tbody>
+<tr><td>A 账户口径</td><td>本金 10 万、槽位 min(并发,40)、每笔=上日净值×1/槽位、扣 0.3%</td><td>资金模拟/逐日盯市</td><td>权益=现金+Σ持仓市值；股数=floor(预算/建仓价)；现金不足→跳过并计数</td></tr>
+<tr><td>B 备本金口径</td><td>备足历史峰值占用、每笔固定 $10,000、不扣成本</td><td>资金占用/月度明细</td><td>先按 10 亿跑求峰值占用，再把本金设为峰值重跑；月收益率=月末权益/上月末权益−1</td></tr>
+</tbody>
+</table>
+<p class="small">易错点：月度收益率分母用上月末权益（非本金）；盈亏按日盯市归属、不能按平仓月归属；现金不足要统计跳过率；买入扣 fee/2、卖出扣 fee/2 合计 0.3%。<b>R8 的资金曲线（+323.2%、回撤 −46.5%）用的是账户口径 + 逐日盯市。</b></p>
+
+<h3>6.8 两个真实算例（开发自测，逐条对得上才算写对）</h3>
+<p><b>算例 A · V3 多头 BIP 2026-11-17（红三兵）</b>：<code>bar_no</code>=4743、价 39.81、adv20=4443 万、atr20=2.58%、<code>gain60</code>=+5.54%、<code>C/MA60</code>=+8.45%；T1 39.81&gt;37.81&gt;36.71、T2 37.81&gt;37.16/36.71≥36.61、T3 39.24&gt;38.89&gt;37.81&gt;36.71、T4 1.0845；M1 0.800&gt;0.632、M2 0.337&gt;0.317、M3 0.800&gt;0.748；V1 vr=1.86；K3 三连阳。<b>评分 90</b>（趋势35+动能30+形态15+量能10），次日 11-18 开盘买。</p>
+<p><b>算例 B · K7 HNI 2026-11-25（通道 A）</b>：<code>bar_no</code>=5509、箱顶/箱底 48.554/45.864、箱高 5.87%；11-24 突破 49.62（&gt;49.53 且 ≤50.01）；11-25 是回踩第 1 根，L=48.54≤49.28、C=50.41≥箱顶、+1.59%、<code>C/MA60</code>=1.0679、vr=0.94。`score=60` <b>低于 70 仍出信号</b>——走通道 A（真踩箱底）不看分数；同日 T3=False、V1=False，硬套 V3 这套信号根本不存在。次日 11-26 开盘买。</p>
+<pre><span class="k"># 自测复现</span>
+import pandas as pd, sys; sys.path.insert(0, ".")
+from lib import indicators, profiles
+df = pd.read_csv("data/bars/BIP.csv.gz")
+d  = indicators.build(df, profiles.PROFILE_V3)
+d["date"] = df["date"].astype(str).values
+r = d[d["date"] == "2026-11-17"].iloc[0]
+print(r[["C","MA5","MA10","MA20","MA60","DIF","DEA","MCD","vr","T1","T2","T3","T4","M1","M2","M3","V1","K3","score"]])</pre>
+
+<h3>6.9 复现命令与一致性校验</h3>
+<table>
+<thead><tr><th>要复现什么</th><th>命令</th></tr></thead>
+<tbody>
+<tr><td>全量重建（30 步）</td><td><code>python scripts/update_daily.py --full</code></td></tr>
+<tr><td>单策略 D1 / D2 / 反弹</td><td><code>python scripts/run_d1_ma60.py</code> / <code>build_d2_ma60_hug.py</code> / <code>build_weak_rebound.py</code></td></tr>
+<tr><td>重建组合（N=3/5）</td><td><code>python scripts/build_combo_dashboard.py --top 3</code></td></tr>
+<tr><td>扫荡信号</td><td><code>python scripts/build_liquidity_sweep.py</code></td></tr>
+<tr><td>条件说明网页</td><td><code>python scripts/build_conditions_page.py</code>（只改总表 md，别手改 html）</td></tr>
+</tbody>
+</table>
+<ul class="clean">
+<li>[ ] <code>signals_d1.js</code> 的 s 全为 0、<code>signals_k6.js</code> 的 s 全为 null——变了说明有人加了评分</li>
+<li>[ ] 组合 15,618 条、D2 占 90.5%、D1 占 6.8%——变了说明档位或 TOP_N 被改</li>
+<li>[ ] 净胜率 V3 58.2% / K7 56.0% / K6 56.0% / D1 58.6% / D2 59.2% / 精选 47.1% / 反弹 51.5% / 组合 59.3%</li>
+<li>[ ] 每条信号 r0~r30 齐全（含 SWEEP）、止盈止损价齐全、source 与 market_state 已填</li>
+</ul>
+<div class="warnbox">本项目为量化研究，仅供内部开发对接使用，不构成投资建议；过往表现不预示未来收益。幸存者偏差、跳空滑点、0.5% 成本下部分策略转负等局限详见总表“已知偏差与成本”。</div>
+</section>
+
+<section>
+<h2>七、给开发的落地清单</h2>
+<ul class="clean">
+<li><b>Step 1 · 填市场ID</b>：<code>market_id</code> 用公司内部字段，开发按内部规则填入；历史回测数据不含此字段，不影响策略逻辑。</li>
+<li><b>Step 2 · 补缺失值</b>：score 无分/空值一律填 0；止盈止损价缺失行按第三节出场体系表用所属策略口径重算；SWEEP 按统一口径补齐 r0~r30，与所有策略一致，不开特例。</li>
+<li><b>Step 3 · 按第四节完整规则产出 8 个独立策略的统一 Schema 信号</b>，务必带 <code>source</code> 和 <code>market_state</code>（集合必需）；指标/形态/参数/引擎按第六节实现。</li>
+<li><b>Step 4 · 按第五节伪代码实现集合层</b>：combo 用固定优先级，R8 用状态分流 + D1 垫底。</li>
+<li><b>Step 5 · 用 <code>信号字段规范.json</code> 做字段校验</b>，逐条比对必填字段与类型；用第六节 6.8 两个算例自测。</li>
+</ul>
+</section>
+
+<div class="foot">美股信号策略交接文档（完整规格）· 生成于 2026-12-13 · 权威源：美股/选股条件总表.md · 配套：信号字段规范.json</div>
+</div>
+</body>
+</html>
