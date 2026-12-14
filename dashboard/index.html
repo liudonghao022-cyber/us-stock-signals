@@ -227,7 +227,7 @@
       <option value="daily">每日精选（强8/弱3 · 仅趋势）</option>
       <option value="rebound">弱市反弹（独立 · 2R/10日）</option>
       <option value="d2">D2 MA60缠绕（日均 4.4 条）</option>
-      <option value="combo">★ 高胜率组合（R8 · 每日≤3只 · 净胜率 59.05%）</option>
+      <option value="combo">★ 高胜率组合（R8 · 纯固定规则 · 每日≤3只 · 净胜率 59.00%）</option>
     </select></div>
   <div class="f"><label>代码 / 名称</label>
     <input id="kw" placeholder="如 AAPL 或 Apple" style="width:158px"></div>
@@ -469,7 +469,7 @@
   <div class="fml" style="border-color:#fde68a;background:#fffbeb">
     <b>「46% 还是 59%」——是不同策略、不同出场规则、不同成本口径，不是同一个数变了</b><br>
     · <b>8 条独立信号源净胜率一览</b>（7 独立策略 + 扫荡信号源；组合另列。已了结信号、出场收益扣 0.3% 双边成本，2026-12-13 全量重算）：
-      D2 <b>59.2%</b>（22,061）· D1 <b>58.6%</b>（49,562）· V3 <b>58.2%</b>（6,224）· K7 <b>56.0%</b>（1,046）· K6 <b>56.0%</b>（659）· 弱市反弹 <b>51.5%</b>（922）· 每日精选 <b>47.1%</b>（27,493）· 扫荡 <b>62.07%</b>（15,227，仅作组合强市第 2 位替补）；高胜率组合（R8 状态路由，唯一集合策略）<b>59.05%</b>（15,648 条）。<br>
+      D2 <b>59.2%</b>（22,061）· D1 <b>58.6%</b>（49,562）· V3 <b>58.2%</b>（6,224）· K7 <b>56.0%</b>（1,046）· K6 <b>56.0%</b>（659）· 弱市反弹 <b>51.5%</b>（922）· 每日精选 <b>47.1%</b>（27,493）· 扫荡 <b>62.07%</b>（15,227，仅作组合强市第 2 位替补）；高胜率组合（R8 状态路由，唯一集合策略，2026-12-14 起剔除机器学习的每日精选、仅用固定规则）<b>59.00%</b>（15,558 条）。<br>
     · <b>出场规则不同</b>：V3 / D1 / D2 固定 <b>+8% / −15% / 30 日</b>；K7 / K6 是 +8% / 结构止损（箱体下沿 / 星线低点）/ 30 日；每日精选是 <b>ATR 动态</b>（止盈 min(4×ATR,8%) / 止损 2×ATR / 30 日）；弱市反弹是 <b>2R（硬顶 +8%）/ 信号日低点−0.3ATR / 10 日</b>。<br>
     · <b>每日精选 47.1% 是「量能确认 + 强8/弱3」后的最新值</b>（2026-12-06：MACD 柱变好但量比 ≤1.1 的信号剔除；每天配额由「一律 8 只」改为<b>强市 8 只 / 弱市 3 只</b>，回测与实时统一，30,151→27,477 条）。实测两套口径：弱市也出 8 只为 46.79% / +0.067%，强8弱3 为 <b>47.01% / +0.109%</b>，后者两项都略优且弱市少出手 2,714 笔。旧文档里的 51%／52%／12,502 条均为加过滤前的历史口径，不再适用。<br>
     · <b>胜率 ≠ 赚钱</b>：弱市反弹净胜率 51.5% 但每笔净均值 +1.123%（超跌门槛收紧后）；D1 净胜率 58.6% 每笔却只有 +0.298%。看策略值不值得做，要看<b>净均值</b>和资金模拟的年化，不能只看胜率。资金模拟 0.3% 成本下：D1 年化 +1.73%、每日精选 <b>−0.04%（已转负）</b>；0.5% 成本下 D1 −0.60%、每日精选 −3.50%。<br>
@@ -480,32 +480,32 @@
   </div>
 </section>
 
-<script src="data/build_info.js?v=20261213181426"></script>
-<script src="data/signals.js?v=20261213181426"></script>
-<script src="data/signals_k6.js?v=20261213181426"></script>
-<script src="data/pathstats.js?v=20261213181426"></script>
-<script src="data/pathstats_d1.js?v=20261213181426"></script>
-<script src="data/pathstats_daily.js?v=20261213181426"></script>
-<script src="data/pathstats_rebound.js?v=20261213181426"></script>
-<script src="data/dist.js?v=20261213181426"></script>
-<script src="data/dist_d1.js?v=20261213181426"></script>
-<script src="data/dist_daily.js?v=20261213181426"></script>
-<script src="data/dist_rebound.js?v=20261213181426"></script>
-<script src="data/dist_k7.js?v=20261213181426"></script>
-<script src="data/dist_k6.js?v=20261213181426"></script>
-<script src="data/dist_d2.js?v=20261213181426"></script>
-<script src="data/dist_combo.js?v=20261213181426"></script>
-<script src="data/capital.js?v=20261213181426"></script>
-<script src="data/capital_d1.js?v=20261213181426"></script>
-<script src="data/capital_daily.js?v=20261213181426"></script>
-<script src="data/capital_rebound.js?v=20261213181426"></script>
-<script src="data/capital_k7.js?v=20261213181426"></script>
-<script src="data/capital_k6.js?v=20261213181426"></script>
-<script src="data/capital_d2.js?v=20261213181426"></script>
-<script src="data/capital_combo.js?v=20261213181426"></script>
-<script src="data/capsim.js?v=20261213181426"></script>
-<script src="data/bench.js?v=20261213181426"></script>
-<script src="data/drawdown.js?v=20261213181426"></script>
+<script src="data/build_info.js?v=20261214160430"></script>
+<script src="data/signals.js?v=20261214160430"></script>
+<script src="data/signals_k6.js?v=20261214160430"></script>
+<script src="data/pathstats.js?v=20261214160430"></script>
+<script src="data/pathstats_d1.js?v=20261214160430"></script>
+<script src="data/pathstats_daily.js?v=20261214160430"></script>
+<script src="data/pathstats_rebound.js?v=20261214160430"></script>
+<script src="data/dist.js?v=20261214160430"></script>
+<script src="data/dist_d1.js?v=20261214160430"></script>
+<script src="data/dist_daily.js?v=20261214160430"></script>
+<script src="data/dist_rebound.js?v=20261214160430"></script>
+<script src="data/dist_k7.js?v=20261214160430"></script>
+<script src="data/dist_k6.js?v=20261214160430"></script>
+<script src="data/dist_d2.js?v=20261214160430"></script>
+<script src="data/dist_combo.js?v=20261214160430"></script>
+<script src="data/capital.js?v=20261214160430"></script>
+<script src="data/capital_d1.js?v=20261214160430"></script>
+<script src="data/capital_daily.js?v=20261214160430"></script>
+<script src="data/capital_rebound.js?v=20261214160430"></script>
+<script src="data/capital_k7.js?v=20261214160430"></script>
+<script src="data/capital_k6.js?v=20261214160430"></script>
+<script src="data/capital_d2.js?v=20261214160430"></script>
+<script src="data/capital_combo.js?v=20261214160430"></script>
+<script src="data/capsim.js?v=20261214160430"></script>
+<script src="data/bench.js?v=20261214160430"></script>
+<script src="data/drawdown.js?v=20261214160430"></script>
 <script>
 const HZ = {r0:"0日", r1:"1日", r2:"2日", r3:"3日", r4:"4日", r5:"5日", r6:"6日", r7:"7日", r8:"8日", r9:"9日", r10:"10日", r11:"11日", r12:"12日", r13:"13日", r14:"14日", r15:"15日", r16:"16日", r17:"17日", r18:"18日", r19:"19日", r20:"20日", r21:"21日", r22:"22日", r23:"23日", r24:"24日", r25:"25日", r26:"26日", r27:"27日", r28:"28日", r29:"29日", r30:"30日"};
 const PATS_V3 = ["红三兵","大阳线","看涨吞没","一阳穿多线"];   // 路径 A 的 K1~K4

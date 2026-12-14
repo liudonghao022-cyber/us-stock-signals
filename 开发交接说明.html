@@ -93,7 +93,7 @@ ul.clean li{margin:5px 0}
 <tr><td>6</td><td>每日精选</td><td><code>DAILY</code></td><td>ML 模型</td><td>27,493</td><td>47.1%</td><td>signals_daily.js / 每日精选_最终.csv</td><td><span class="tag t-blue">独立</span></td></tr>
 <tr><td>7</td><td>弱市反弹</td><td><code>REBOUND</code></td><td>规则型</td><td>922</td><td>51.5%</td><td>signals_rebound.js</td><td><span class="tag t-blue">独立</span></td></tr>
 <tr><td>8</td><td>SMC 流动性扫荡</td><td><code>SWEEP</code></td><td>规则型</td><td>15,227</td><td>62.07%</td><td>流动性扫荡_信号.csv</td><td><span class="tag t-blue">独立</span></td></tr>
-<tr style="background:#fafbff"><td>A</td><td>高胜率组合（R8 状态路由·D1 垫底）</td><td><code>combo</code> / <code>R8</code></td><td>集合·强弱市路由</td><td>15,648</td><td>59.0%</td><td>signals_combo.js（R8 独立包留档 R8组合/output/R8_信号.csv）</td><td><span class="tag t-ok">生产在用</span></td></tr>
+<tr style="background:#fafbff"><td>A</td><td>高胜率组合（R8 状态路由·D1 垫底·仅固定规则）</td><td><code>combo</code> / <code>R8</code></td><td>集合·强弱市路由</td><td>15,558</td><td>59.0%</td><td>signals_combo.js（R8 独立包留档 R8组合/output/R8_信号.csv）</td><td><span class="tag t-ok">生产在用</span></td></tr>
 </tbody>
 </table>
 <div class="note">集合不是独立策略的“叠加”，而是<strong>选择器</strong>：同一天多个独立策略都出信号时，按强弱市分流 + 优先级表排序，只取前 3 只；独立策略一行逻辑都不改。生产 <code>combo</code> 与 <code>R8</code> 独立包是<strong>同一套 R8 状态路由规则</strong>（仅 D2 数据源口径略异，约 33 条选了不同代码），因此只算 1 个集合策略，不重复计数。</div>
@@ -314,20 +314,20 @@ ul.clean li{margin:5px 0}
 
 <section>
 <h2>五、集合策略的组合逻辑（1 套 R8 状态路由）</h2>
-<h3>高胜率组合 · 生产 combo = R8 独立包（同规则，2026-12-13 起生产在用）</h3>
-<p class="small"><b>2026-12-13 已切换</b>：生产 combo 从旧的固定优先级改为下方 R8 状态路由规则，与独立包同口径。旧固定优先级（D2=D1→K6→V3→K7→每日精选→弱市反弹）仅保留在 <code>--prio old</code> 对照开关里，默认不再使用。切换后实测 15,648 条 / 净胜率 59.0% / 净均值 +0.680%（切换前 15,600 条 / 59.38% / +0.621%）。</p>
+<h3>高胜率组合 · 生产 combo = R8 独立包（同规则，2026-12-14 起：仅固定规则）</h3>
+<p class="small"><b>2026-12-14 变更</b>：按用户要求，组合<strong>剔除机器学习的「每日精选（DAILY）」</strong>，只由固定规则策略构成；DAILY 仍作为独立信号源保留、可单独查看，但不再进组合。生产 combo 与 R8 独立包仍是同一套 R8 状态路由规则。剔除后实测 <b>15,558 条 / 净胜率 59.00% / 净均值 +0.6546% / 覆盖率 96.18%</b>（剔除前 15,648 条 / 59.05% / +0.680%）。旧固定优先级仅保留在 <code>--prio old</code> 对照开关里，默认不再使用。</p>
 
 <p class="small">下表与伪代码是生产 combo 与 R8 独立包<strong>共同</strong>遵循的唯一规则。旧固定优先级（D2＝D1 → K6 → V3 → K7 → 每日精选 → 弱市反弹）只留在 <code>--prio old</code> 对照开关，不再是第二套集合策略。</p>
 <table>
 <thead><tr><th>市场状态</th><th>优先级（从左到右取满 3 只）</th></tr></thead>
 <tbody>
-<tr><td><span class="tag t-ok">强市</span> SPY&gt;MA200</td><td>D2缠绕 → SMC扫荡 → 早晨之星K6 → V3精选 → 突破回踩K7 → 每日精选 → <b>D1（垫底）</b></td></tr>
-<tr><td><span class="tag t-warn">弱市</span> SPY&lt;MA200</td><td>弱市反弹 → D2缠绕 → 早晨之星K6 → V3精选 → 每日精选 → <b>D1（垫底）</b></td></tr>
+<tr><td><span class="tag t-ok">强市</span> SPY&gt;MA200</td><td>D2缠绕 → SMC扫荡 → 早晨之星K6 → V3精选 → 突破回踩K7 → <b>D1（垫底）</b></td></tr>
+<tr><td><span class="tag t-warn">弱市</span> SPY&lt;MA200</td><td>弱市反弹 → D2缠绕 → 早晨之星K6 → V3精选 → <b>D1（垫底）</b></td></tr>
 </tbody>
 </table>
 <pre>PRIO = {
-  "strong": {"D2":0, "SWEEP":1, "K6":2, "V3":3, "K7":4, "DAILY":5, "D1":6},
-  "weak":   {"REBOUND":0, "D2":1, "K6":2, "V3":3, "DAILY":4, "D1":5},
+  "strong": {"D2":0, "SWEEP":1, "K6":2, "V3":3, "K7":4, "D1":5},
+  "weak":   {"REBOUND":0, "D2":1, "K6":2, "V3":3, "D1":4},
 }</pre>
 <p class="small">扫荡仅强市、只做替补（不排第 1）；弱市把反弹提到第 1；D1 强弱市一律排最后补位。弱市照常开仓，只用状态换源，不停手。市场状态取 <code>output/市场状态_spy.csv</code> 的 <code>ok</code> 列（SPY 复权收盘 &gt; 200 日均线为强市；前 199 日无均线按弱市）。两个产物规则完全相同（同一集合策略），仅 D2 数据源口径略有差异（生产用 D2 CSV + signals_d2.js 路径合并，独立包用 signals_d2.js 全字段），故约 33 条 D2 在同一天选了不同代码，总量与均值一致。</p>
 
@@ -343,7 +343,7 @@ ul.clean li{margin:5px 0}
     cand.sort()                               <span class="k"># 档位 → 分数降序 → 价格降序</span>
     picks = cand[:3]                          <span class="k"># 每天最多 3 只</span>
     输出(picks, 统一Schema)</pre>
-<div class="note">集合实测（D1 垫底版）：15,648 条 / 净胜率 59.00% / 单笔净均值 +0.680% / 资金 +323.2% / 最大回撤 −46.5% / 空仓 200 天。扫荡仅占 2.2%。</div>
+<div class="note">集合实测（2026-12-14 剔除 DAILY、仅固定规则）：15,558 条 / 净胜率 59.00% / 单笔净均值 +0.6546% / 覆盖率 96.18%（5,310/5,521 交易日）。来源：D2 88.4% / D1 3.8% / 反弹 3.5% / 扫荡 2.2% / V3 1.7% / K6 0.4% / K7 0.1%。剔除前含 DAILY 为 15,648 条 / 59.05% / +0.680%。</div>
 </section>
 
 <section>
@@ -487,7 +487,7 @@ print(r[["C","MA5","MA10","MA20","MA60","DIF","DEA","MCD","vr","T1","T2","T3","T
 </table>
 <ul class="clean">
 <li>[ ] <code>signals_d1.js</code> 的 s 全为 0、<code>signals_k6.js</code> 的 s 全为 null——变了说明有人加了评分</li>
-<li>[ ] 组合 15,648 条、扫荡仅强市替补（2.2%）、D1 垫底（约 2.4%）——变了说明状态路由或 TOP_N 被改</li>
+<li>[ ] 组合 15,558 条、扫荡仅强市替补（2.2%）、D1 垫底（约 3.8%）、无 DAILY——变了说明状态路由或 TOP_N 被改（2026-12-14 起剔除 ML 每日精选）</li>
 <li>[ ] 净胜率 V3 58.2% / K7 56.0% / K6 56.0% / D1 58.6% / D2 59.2% / 精选 47.1% / 反弹 51.5% / 组合 59.0%</li>
 <li>[ ] 每条信号 r0~r30 齐全（含 SWEEP）、止盈止损价齐全、source 与 market_state 已填</li>
 </ul>
