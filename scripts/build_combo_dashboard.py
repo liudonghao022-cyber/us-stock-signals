@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """高胜率组合策略（combo）：每天从所有策略里按优先级选最多 N 只。
 
-优先级（2026-12-13 用户定稿，R8 状态路由，默认）：
-    强市(SPY>MA200): D2 → 扫荡SWEEP → K6 → V3 → K7 → 每日精选 → D1(垫底)
-    弱市(SPY<MA200): 弱市反弹 → D2 → K6 → V3 → 每日精选 → D1(垫底)
+优先级（2026-12-14 起：用户要求只用固定规则，已从 R8 剔除机器学习的每日精选 DAILY）：
+    强市(SPY>MA200): D2 → 扫荡SWEEP → K6 → V3 → K7 → D1(垫底)
+    弱市(SPY<MA200): 弱市反弹 → D2 → K6 → V3 → D1(垫底)
 市场状态读 output/市场状态_spy.csv 的 ok 列；弱市不停手，只换源。
 同优先级内：score 降序，分数相同按价格（建仓价 en）降序。
 旧口径（`--prio old`）：D2 → K6 → V3 → K7 → D1 → DAILY → REBOUND（固定，不分状态，仅对照）。
@@ -35,12 +35,13 @@ OUT_JS = "signals_combo_tp5" if USE_TP5 else "signals_combo"
 
 USE_OLD = "--prio" in sys.argv and sys.argv[sys.argv.index("--prio") + 1] == "old"
 
-# R8 状态路由优先级（2026-12-13 用户定稿，D1 垫底）
-#   强市 D2 → 扫荡 → K6 → V3 → K7 → 每日精选 → D1
-#   弱市 反弹 → D2 → K6 → V3 → 每日精选 → D1（无扫荡/K7）
+# R8 状态路由优先级（2026-12-14 定稿：剔除 ML 的每日精选 DAILY，D1 垫底）
+#   强市 D2 → 扫荡 → K6 → V3 → K7 → D1
+#   弱市 反弹 → D2 → K6 → V3 → D1（无扫荡/K7/DAILY）
+#   注：DAILY 为逻辑回归 ML 打分，用户要求组合只用固定规则策略，故整条剔除。
 PRIO_R8 = {
-    "strong": {"D2": 0, "SWEEP": 1, "K6": 2, "V3": 3, "K7": 4, "DAILY": 5, "D1": 6},
-    "weak": {"REBOUND": 0, "D2": 1, "K6": 2, "V3": 3, "DAILY": 4, "D1": 5},
+    "strong": {"D2": 0, "SWEEP": 1, "K6": 2, "V3": 3, "K7": 4, "D1": 5},
+    "weak": {"REBOUND": 0, "D2": 1, "K6": 2, "V3": 3, "D1": 4},
 }
 # 旧固定优先级（仅 --prio old 对照用）
 TIER_OLD = {"D2": 0, "K6": 1, "V3": 2, "K7": 3, "D1": 4, "DAILY": 5, "REBOUND": 6}
