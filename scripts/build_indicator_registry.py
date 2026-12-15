@@ -39,6 +39,7 @@ th,td{border:1px solid var(--line);padding:7px 9px;text-align:left;vertical-alig
 th{background:var(--code);font-weight:600;white-space:nowrap}
 tr:nth-child(even) td{background:#fafbfc}
 td.nm{white-space:nowrap;font-weight:600;color:#1a3f8c}
+td.nm .en{display:block;font-weight:400;font-size:11px;color:var(--sub);margin-top:2px}
 td.cd{white-space:nowrap}
 code{background:var(--code);padding:1px 5px;border-radius:4px;font-family:Consolas,Monaco,monospace;
   font-size:11.5px;color:#b00;white-space:normal;word-break:break-word}
@@ -64,9 +65,92 @@ pre{background:#1f2430;color:#dfe6f2;border-radius:9px;padding:14px 16px;overflo
 
 HEADERS = ["登记名称", "代号 / 字段", "定义（是什么）", "计算公式（怎么算）", "V3 生产档参数", "归属 / 用途"]
 
+# 中英对照：登记名称 -> 英文名称
+NAME_EN = {
+    "复权收盘价": "Adjusted close",
+    "复权开高低": "Adjusted open / high / low",
+    "原始收盘价": "Raw close",
+    "成交量": "Volume",
+    "简单移动均线": "Simple moving average",
+    "120 日均线": "120-day moving average",
+    "量能均线": "Volume moving average",
+    "MACD 快线": "MACD fast line (DIF)",
+    "MACD 慢线": "MACD slow line (DEA)",
+    "MACD 能量柱": "MACD histogram (MCD)",
+    "当日涨跌幅": "Daily return",
+    "振幅": "Daily range",
+    "K线实体": "Candlestick body",
+    "实体占比": "Body-to-price ratio",
+    "量比": "Volume ratio",
+    "ATR20（振幅口径）": "20-day ATR (range-based)",
+    "20 日日均成交额": "20-day average turnover",
+    "跳空幅度": "Gap size",
+    "60 日涨幅": "60-day return",
+    "40 日位置": "40-day position",
+    "顶背离": "Top divergence",
+    "T1 站上双均线": "T1 above dual MAs",
+    "T2 均线向上": "T2 rising MAs",
+    "T3 多头排列": "T3 bullish MA alignment",
+    "T4 距 MA60 不过热": "T4 not overheated from MA60",
+    "M1 零轴上方金叉": "M1 golden cross above zero",
+    "M2 红柱放大": "M2 expanding histogram",
+    "M3 快线上翘": "M3 rising fast line",
+    "V1 量比在区间": "V1 volume ratio in band",
+    "K1 大阳线": "K1 big bullish candle",
+    "K2 看涨吞没": "K2 bullish engulfing",
+    "K3 红三兵": "K3 three white soldiers",
+    "K4 一阳穿多线": "K4 one candle piercing MAs",
+    "K5 多方炮": "K5 bullish cannon",
+    "K6 早晨之星": "K6 morning star",
+    "K7 突破回踩": "K7 breakout and retest",
+    "V3 触发形态": "V3 trigger pattern",
+    "E1 高位大阴线": "E1 bearish candle at high",
+    "E2 三只乌鸦": "E2 three black crows",
+    "E3 看跌吞没": "E3 bearish engulfing",
+    "E4 乌云盖顶": "E4 dark cloud cover",
+    "E5 长上影": "E5 long upper shadow",
+    "看跌排除总闸": "Bearish exclusion gate",
+    "一字涨停": "One-word limit-up",
+    "停牌": "Trading halt",
+    "60日过热": "60-day overheat",
+    "近期异动": "Recent shock",
+    "趋势分": "Trend score",
+    "动能分": "Momentum score",
+    "形态分": "Pattern score",
+    "量能分": "Volume score",
+    "综合评分": "Composite score",
+    "D2 缠绕分": "D2 hug score",
+    "反弹分": "Rebound score",
+    "扫荡分": "Sweep score",
+    "模型概率": "Model probability",
+    "近5日涨幅": "5-day return",
+    "距 MA60 偏离": "Distance from MA60",
+    "十字星过滤": "Doji filter",
+    "跳空过滤": "Gap filter",
+    "放量确认": "Volume confirmation",
+    "MACD 柱走弱": "Weakening MACD histogram",
+    "ML 特征集": "ML feature set",
+    "V3 精选形态": "V3 select shape",
+    "K7 突破回踩": "K7 breakout and retest",
+    "K6 早晨之星": "K6 morning star",
+    "D1 MA60回踩": "D1 MA60 pullback",
+    "D2 MA60缠绕": "D2 MA60 hug",
+    "每日精选（ML）": "Daily pick (ML)",
+    "弱市反弹": "Weak-market rebound",
+    "流动性扫荡": "Liquidity sweep",
+    "高胜率组合": "High-win-rate combo",
+}
+
 
 def tag(text, kind="blue"):
     return '<span class="tag t-%s">%s</span>' % (kind, text)
+
+
+def name_cell(name):
+    en = NAME_EN.get(name)
+    if en:
+        return "%s<span class='en'>%s</span>" % (name, en)
+    return name
 
 
 def tbl(rows, cls=""):
@@ -77,7 +161,7 @@ def tbl(rows, cls=""):
         body.append(
             "<tr><td class='nm'>%s</td><td class='cd'><code>%s</code></td>"
             "<td>%s</td><td><code>%s</code></td><td>%s</td><td>%s</td></tr>"
-            % (name, code, defin, formula, param, use)
+            % (name_cell(name), code, defin, formula, param, use)
         )
     return "<table><thead><tr>%s</tr></thead><tbody>%s</tbody></table>" % (h, "".join(body))
 
