@@ -56,6 +56,9 @@ pre{background:#1f2430;color:#dfe6f2;border-radius:9px;padding:14px 16px;overflo
   font-size:12.5px;line-height:1.55;font-family:Consolas,Monaco,monospace}
 .toc a{color:var(--accent);text-decoration:none;font-size:13px;margin-right:18px}
 .toc a:hover{text-decoration:underline}
+.req th{width:120px;background:var(--accent-soft);color:var(--accent);white-space:nowrap}
+.req td{line-height:1.75}
+.req td b{color:#1a3f8c}
 .foot{text-align:center;color:var(--sub);font-size:12px;margin-top:26px}
 """
 
@@ -197,7 +200,8 @@ DIFF_ROWS = [
 
 
 def build():
-    toc = "".join('<a href="#%s">%s</a>' % (sid, title) for sid, title, _, _ in SECTIONS)
+    toc = '<a href="#req">需求说明</a>'
+    toc += "".join('<a href="#%s">%s</a>' % (sid, title) for sid, title, _, _ in SECTIONS)
     toc += '<a href="#diff">七、口径差异警示</a>'
 
     parts = []
@@ -229,6 +233,46 @@ def build():
         + diff_tbl + diff_note + '</section>'
     )
 
+    # 首页需求说明（按用户给的模板逐项填写，内容对齐本项目实际）
+    req_rows = [
+        ("需求描述",
+         "为「收费选股指标」产品做统一指标登记：把散落在指标引擎与各策略脚本里的全部指标，"
+         "沉淀为一份带<b>规范名称、明确定义、可复算公式</b>的清单，供产品对外说明、开发对接、口径核对三处共用。"
+         "本册覆盖 8 条独立信号源 + 1 个集合策略（combo / R8），共 <b>78 条可登记指标</b>。"),
+        ("请求频率",
+         "<b>每日一次，收盘后批量计算</b>（流水线 <code>update_daily.py</code>，30+ 步全量刷新）。"
+         "不需要实时推送、不需要分钟级行情；盘中仅作展示，信号一律以收盘价定格。"),
+        ("涉及指标",
+         "共 78 条：<b>基础指标 22</b>（均线、DIF/DEA/MCD、量比 vr、ATR20、ADV20、gain60 等）、"
+         "<b>布尔条件 24</b>（T1–T4、M1–M3、V1、K1–K7、E1–E5）、"
+         "<b>打分 9</b>（100 分制四块 + 各策略加权分 + 模型概率）、"
+         "<b>过滤与 ML 特征 7</b>（r5、dm60、十字星、量比/MACD 确认、21 维特征）、"
+         "<b>组合指标 9</b>（V3 / K7 / K6 / D1 / D2 / DAILY / REBOUND / SWEEP / combo·R8）。"
+         "代表性字段：收盘价、成交量、量比、涨跌幅、60 日涨幅、距 MA60 偏离、ATR20、MACD。"),
+        ("业务领域",
+         "<b>美股</b>（NYSE / Nasdaq 普通股）。基础池剔除 ST / 权证 / ETN / 优先股。"
+         "指数仅作市场状态参考（SPY 与等权指数是否站上 MA200），不作为交易标的。"
+         "不覆盖 A 股 / 港股 / 基金。"),
+        ("指标周期",
+         "<b>日线 K 线</b>（OHLCV，复权价）。时间粒度＝每日收盘快照；无分时、无 tick。"
+         "净收益按扣 0.3% 双边成本口径；收益路径 r0–r30 为建仓后逐日盯市序列。"),
+        ("历史数据",
+         "<b>需要长历史，非短周期</b>：回测覆盖约 22 年日线（如 BIP 4,743 根 / XOM 5,509 根）。"
+         "K7、D1 要求上市满 252 根（≈1 年）；ML 每日精选需长序列做 walk-forward 训练。"
+         "建议提供尽可能长的全历史日线（10–20 年+），「近一周 / 近一年」不满足建模与回测需要。"),
+        ("功能截图",
+         "非必填。可参考 <code>dashboard/index.html</code> 看板与 <code>_持仓框示意.png</code>（工作区已有）；"
+         "本需求以指标口径说明为主，不依赖截图。"),
+    ]
+    req_tbody = "".join(
+        "<tr><th>%s</th><td>%s</td></tr>" % (k, v) for k, v in req_rows
+    )
+    req_section = (
+        '<section id="req"><h2>需求说明</h2>'
+        '<div class="desc">按需求模板逐项填写 · 获取方式与数据口径均对齐本项目生产实际</div>'
+        '<table class="req"><tbody>' + req_tbody + '</tbody></table></section>'
+    )
+
     html = """<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -241,13 +285,14 @@ def build():
 <span class="badge">基础指标 22</span><span class="badge">布尔条件 24</span>
 <span class="badge">打分 9</span><span class="badge">过滤 / ML 7</span><span class="badge">组合指标 9</span>
 </header>
+%s
 <section><h2>目录</h2><div class="toc">%s</div>
 <div class="note">价格口径：收盘=<code>adjclose</code>（复权），开高低=原始价×复权因子；成交额 <code>adv20</code> 用未复权价×量。
 <code>X[−n]</code> 表示 n 个交易日前的值；<code>pct</code>=当日涨跌幅；<code>body</code>=C−O；<code>range</code>=H−L。</div>
 </section>
 %s
 <div class="foot">指标登记册 · 口径以生产代码为准 · 由 scripts/build_indicator_registry.py 生成</div>
-</div></body></html>""" % (CSS, toc, "".join(parts))
+</div></body></html>""" % (CSS, req_section, toc, "".join(parts))
 
     with open(OUT, "w", encoding="utf-8") as f:
         f.write(html)
