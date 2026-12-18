@@ -1,0 +1,473 @@
+⚠️ 安全提醒：请不要在公开文档中包含敏感数据（如密码、密钥、私钥、ak/sk、token等）
+跳转至侧边栏
+跳转至主要内容
+跳转至导航项
+跳转至搜索
+已链接应用程序
+Confluence
+空间
+人员
+课程
+日程表
+创建
+
+搜索
+帮助
+9+
+
+
+个人导航
+默认导航
+
+Ainvest 海外业务空间
+
+页面
+博文
+课程
+日程表
+空间快捷链接
+File lists
+期权需求
+ainvest前端
+ainvest行情
+页面树结构
+概览
+新人入职
+流程规范
+行业知识
+纽约团队
+分享文件
+项目产品
+项目数据
+项目开发
+OKR
+开发公约
+Group 03 终端&行情各类服务
+Group 04 交易平台
+Markets
+Market system
+行情服务-基础建设
+行情服务-基础行情
+行情服务-接口
+data_conduit
+live-activity
+扶摇接口梳理
+扩展行情-接口汇总
+手机主站相关接口
+投资图谱
+行情代码变化接口（暂时不用）
+行情接口-基础行情
+行情接口-扩展行情
+扩展行情——RWA
+扩展行情接口--场景化选股
+扩展行情接口--订阅推送
+扩展行情接口—— 技术指标
+扩展行情接口--期权指标
+扩展行情接口——市场分析
+扩展行情接口—— 统计分布
+扩展行情接口--异动
+扩展行情接口--指标id管理
+扩展行情接口——指标汇聚
+行情主站相关接口
+云搜索接口
+行情服务开发方案
+行情服务-开发规范
+行情服务-扩展行情
+行情服务-数据质量
+行情服务-团队
+行情服务-项目管理
+行情服务-业务规则
+行情服务-运维
+行情服务-整体架构
+Group 05 数据&计算
+Tech&BD App Split
+ELK日志接入
+北美对话（AIme）
+共建AInvest PC Web
+服务迁移相关整理
+技术架构
+临时-开户入金登记
+R&D AIGC 
+海外Ainvest UGC（云存储）服务
+总结计划
+海外项目流程规范
+埋点平台证书配置流程
+项目测试
+项目运维
+File lists
+Ainvest Growth
+Meeting Notes
+business development
+项目复盘
+Ainvest实时解盘业务
+Ainvest产品逻辑梳理
+产品需求
+待解决问题
+AInvest2025
+Anvest2026
+AIGC
+Ainvest行情组
+AInvest Design md
+海外埋点/多语言自动化skill
+选股2026-06
+Widget 接口整理
+AInvest Web导航栏配置操作指南
+PUSH业务
+OpenMirror 2026-W48 工程进度
+OpenMirror 2026-W49 工程进度
+OpenMirror 2026-W50 工程进度
+OpenMirror 2026-W51 工程进度
+设置空间管理
+
+ 页面 Ainvest 海外业务 项目开发 Markets 行情服务-接口 行情接口-扩展行情
+Macros
+
+Add status
+
+
+
+扩展行情接口--场景化选股
+创建者： 
+
+ 周华锋(Huafeng Zhou)，上次更新者： 张西航，更新时间：2026-02-03  需要 2 分钟阅读时间
+    提供产品定义的特定场景选股能力，选股逻辑由产品定义，通过聚合多维度数据满足产品需求。业务和id详细见说明见：选股业务。
+
+1. 选股接口
+URL：/screener/v1/scene_screener
+
+method：post
+
+yapi：http://yapi.myhexin.com/yapi/service/325537/interface/api/617498
+
+1.1.1. 请求
+sector	是	object	
+选股范围，详细见下
+
+
+
+screener_id	是	string	选股id，详细见下	指标id规范
+filter	否	array	过滤选项，详细见下	
+appends	否	
+array
+
+填充属性，详细见下	数据字典---数据id和数据名
+limit	否	
+object
+
+取数限制，详细见下	不传默认取最近100条
+
+
+1、sector
+
+组合	字段	是否必须	类型	含义	说明
+板块	type	必须	string	type：block_id	按板块筛选
+value	必须	string	BCCE
+
+
+C191 – 美股股票（不包含ETF）
+
+C3FE – 美股ETF
+
+BCCE – 美股股票+ETF，即C191+C3FE
+
+目前仅支持BCCE（即全量查询，未作过滤）
+
+代码	type	必须	string	type：market_code	按代码筛选
+value	必须	array	
+[{
+
+  "market": "185",
+  "code": "AAPL"
+}]
+
+
+
+
+2、filter
+
+组合	字段	是否必须	含义	说明
+自选股过滤	type	是	type：watchlist	
+value	是	
+0：我的自选（默认过滤）
+
+1：表示根据自选分组过滤
+
+自选分组过滤暂不支持
+代码过滤	type	是	type：symbols	
+value	是	
+[{
+
+  "market": "185",
+  "code": "AAPL"
+
+}]
+
+
+代码去重	type	是	type：distinct	即使不指定该过滤器，默认也会做去重（暂不支持）
+value	是	
+0：去重
+
+1：不去重
+
+
+
+3、appends
+
+index_id	是	
+string
+
+数据项id，比如：
+
+"55" – 表示证券名称
+
+'199112' – 表示涨幅
+
+
+index_attr	否	
+object
+
+行情对应的数据项有以下属性，按需填充
+
+trade_class –  交易阶段，比如：pre_market – 盘前, intraday – 盘中。主要用于行情字段
+
+time_period – 时间周期 ，比如： "min_1" "min_10" "hour_1" "day_1" "week_1" "month_1" "quarter_1" "year_1"，详见 GMS-json基础字段定义#time_period。主要用于行情字段
+
+比如请求行情盘中5分钟涨幅：
+
+ "index_id":"265387"
+
+ "index_attr":{
+
+        "trade_class":"intraday",
+
+        "time_period":"min_5"
+
+    }
+
+
+
+4、limit
+
+begin	是	int	开始位置，包含当前	第一个从0开始
+size	是	int	取数大小，最大200	
+
+
+1.1.2. 响应
+
+
+{
+    "status_code": 0,
+    "status_msg": "success",
+    "data": {
+        "data": [
+            {
+                "code": "LLY",
+                "market": "169",
+				"time": 1722312000000,
+                "value": {
+
+                },//选股自定义数据
+                "appends": [
+                    {
+                        "index_id": "55",
+                        "value": "Eli Lilly"
+                    },
+                    {
+                        "index_id": "265387",
+                        "index_attr": {
+                            "time_period": "min_1",
+                            "trade_class": "intraday"
+                        },
+                        "value": 13.5
+                    }
+                ]
+            }
+        ]
+    }
+}
+
+
+2. 区间选股接口
+URL：/screener/v1/scene_range_screener
+
+method：post
+
+2.1.1. 请求
+sector	是	object	
+指定选股的范围，目前只支持板块id，后续会增加其他类型
+
+"sector": {
+
+  "type":"block_id",
+
+  "value":"xxx"
+
+}
+
+block_id支持的范围：
+
+C191 – 美股股票（不包含ETF）
+
+C3FE – 美股ETF
+
+BCCE – 美股股票+ETF，即C191+C3FE
+
+
+
+目前仅支持BCCE（即全量查询，未作过滤）
+
+screener_id	是	string	选股id，详细见下	指标id规范
+time_range	是	
+object
+
+时间范围，详细见下	
+filter	否	array	过滤选项，详细见下	
+appends	否	
+array
+
+填充属性，详细见下	数据字典---数据id和数据名
+limit	否	
+object
+
+取数限制，详细见下	不传默认取最近100条
+1、filter
+
+组合	字段	是否必须	含义	说明
+自选股过滤	type	是	type：watchlist	
+value	是	
+0：我的自选（默认过滤）
+
+1：表示根据自选分组过滤
+
+自选分组过滤暂不支持
+代码过滤	type	是	type：symbols	
+value	是	
+[{
+
+  "market": "185",
+  "code": "AAPL"
+
+}]
+
+
+代码去重	type	是	type：distinct	即使不指定该过滤器，默认也会做去重
+value	是	
+0：去重
+
+1：不去重
+
+
+
+2、appends
+
+index_id	是	
+string
+
+数据项id，比如：
+
+"55" – 表示证券名称
+
+'199112' – 表示涨幅
+
+
+index_attr	否	
+object
+
+行情对应的数据项有以下属性，按需填充
+
+trade_class –  交易阶段，比如：pre_market – 盘前, intraday – 盘中。主要用于行情字段
+
+time_period – 时间周期 ，比如： "min_1" "min_10" "hour_1" "day_1" "week_1" "month_1" "quarter_1" "year_1"，详见 GMS-json基础字段定义#time_period。主要用于行情字段
+
+比如请求行情盘中5分钟涨幅：
+
+ "index_id":"265387"
+
+ "index_attr":{
+
+        "trade_class":"intraday",
+
+        "time_period":"min_5"
+
+    }
+
+
+
+3、time_range
+
+组合	字段	是否必须	含义	说明
+组合1：[开始时间，结束时间)	range_type	是	类型：begin_end	
+1、时间跨度最大30天
+
+2、超过100条需要配合limit使用
+
+3、如无特殊需求不建议使用，非要使用时间颗粒度越小越好
+
+begin_time	是	
+精确到毫秒的时间戳
+
+end_time	是	
+精确到毫秒的时间戳
+
+
+
+4、limit
+
+begin	是	int	开始位置，包含当前	第一个从0开始
+size	是	int	取数大小，最大100	
+
+
+2.1.2. 响应
+
+
+{
+    "status_code": 0,
+    "status_msg": "success",
+    "data": {
+        "data": [
+            {
+                "code": "LLY",
+                "market": "169",
+				"time": 1722312000000,
+                "value": {
+
+                },//选股自定义数据
+                "appends": [
+                    {
+                        "index_id": "55",
+                        "value": "Eli Lilly"
+                    },
+                    {
+                        "index_id": "265387",
+                        "index_attr": {
+                            "time_period": "min_1",
+                            "trade_class": "intraday"
+                        },
+                        "value": 13.5
+                    }
+                ]
+            }
+        ]
+    }
+}
+
+
+
+
+
+赞同
+成为第一个赞同者
+无标签编辑标签
+评论
+
+
+张西航 发表：
+2026-02-03 
+域名信息：行情接口-扩展行情
+
+回复
+赞同
+添加头像
+写评论…
+基于 Atlassian Confluence 10.2.23 (node127: 547197cb) 技术构建 报告缺陷 Atlassian 新闻
+Atlassian

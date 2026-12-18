@@ -1,0 +1,293 @@
+⚠️ 安全提醒：请不要在公开文档中包含敏感数据（如密码、密钥、私钥、ak/sk、token等）
+跳转至侧边栏
+跳转至主要内容
+跳转至导航项
+跳转至搜索
+已链接应用程序
+Confluence
+空间
+人员
+课程
+日程表
+创建
+
+搜索
+帮助
+9+
+
+
+个人导航
+默认导航
+
+Ainvest 海外业务空间
+
+页面
+博文
+课程
+日程表
+空间快捷链接
+File lists
+期权需求
+ainvest前端
+ainvest行情
+页面树结构
+概览
+新人入职
+流程规范
+行业知识
+纽约团队
+分享文件
+项目产品
+项目数据
+项目开发
+OKR
+开发公约
+Group 03 终端&行情各类服务
+Group 04 交易平台
+Markets
+Market system
+行情服务-基础建设
+行情服务-基础行情
+行情服务-接口
+行情服务开发方案
+行情服务-开发规范
+行情服务-扩展行情
+扩展行情-资料文档
+扩展行情-任务管理
+扩展行情-测试报告
+扩展行情-总体设计
+扩展行情-设计方案
+扩展行情-榜单排序
+扩展行情-收费功能
+扩展行情-异动预警
+扩展行情-数据
+扩展行情-统计
+扩展行情-选股
+AI策略
+付费盘前策略
+付费指标选股
+主力资金净值
+选股整合
+【选股整合】选股需求
+【选股整合】方案设计
+【选股整合】信息管理
+【选股整合】配置管理
+【选股整合】id管理
+【选股整合】数据项管理
+【选股整合】数据生产
+【选股整合】数据接入
+【选股整合】数据查询
+【选股整合】协议设计
+【选股整合】方案调研
+【选股整合】业务整理
+【选股整合】任务管理
+【选股整合】运维手册
+特定场景选股
+选股中心重构
+扩展行情-异动
+扩展行情-BFF
+扩展行情-筛选服务
+扩展行情-AI数据中心
+扩展行情-市场分析
+扩展行情-流量分析
+扩展行情-其他业务
+行情服务-数据质量
+行情服务-团队
+行情服务-项目管理
+行情服务-业务规则
+行情服务-运维
+行情服务-整体架构
+Group 05 数据&计算
+Tech&BD App Split
+ELK日志接入
+北美对话（AIme）
+共建AInvest PC Web
+服务迁移相关整理
+技术架构
+临时-开户入金登记
+R&D AIGC 
+海外Ainvest UGC（云存储）服务
+总结计划
+海外项目流程规范
+埋点平台证书配置流程
+项目测试
+项目运维
+File lists
+Ainvest Growth
+Meeting Notes
+business development
+项目复盘
+Ainvest实时解盘业务
+Ainvest产品逻辑梳理
+产品需求
+待解决问题
+AInvest2025
+Anvest2026
+AIGC
+Ainvest行情组
+AInvest Design md
+海外埋点/多语言自动化skill
+选股2026-06
+Widget 接口整理
+AInvest Web导航栏配置操作指南
+PUSH业务
+OpenMirror 2026-W48 工程进度
+OpenMirror 2026-W49 工程进度
+OpenMirror 2026-W50 工程进度
+OpenMirror 2026-W51 工程进度
+设置空间管理
+
+ 页面 Ainvest 海外业务 项目开发 Markets 行情服务-扩展行情 扩展行情-选股 选股整合 【选股整合】方案设计 【选股整合】信息管理
+1 个 JIRA 链接
+Macros
+
+Add status
+
+
+
+【选股整合】id管理
+创建者： 
+
+ 张西航，上次更新时间：昨天3:27 下午  需要 1 分钟阅读时间
+一、指标规范
+id的命名尽量用小写、英文体现指标的含义，比如期权的隐含波动率 ext_metric_opt_iv
+
+选股	ext_screener_*	选股条件	为兼容线上，遗留部分id是as_*
+扩展指标	ext_metric_*	基于行情和f10数据加工的数据，比如市盈率、隐含波动率、期权溢价等，扩展指标	为兼容线上，遗留部分id是ai_*
+异动	ext_mover_*	异动、预警类型的指标，比如短线精灵，异动指标	为兼容线上，遗留部分id是am_*
+统计	ext_stat_*	对一批异动或其他扩展指标的统计数据，数据统计	为兼容线上，遗留部分id是ac_*
+
+
+二、指标字典
+符合1中规范的id已经维护到tangram， https://fuyao.myhexin.com/tangram-console/#/metric-viewer/viewer；部分遗留指标还是保留原来的id不变，也没有入tangram
+
+2.1 选股
+id	业务	说明	结果	责任人	备注
+as_1	主力资金	主力资金-流入	流入流出	张西航	
+as_2	主力资金-流出	
+as_3	主力资金_5d涨幅top10&button10	5d涨幅top5&跌幅top5	
+as_4	神奇电波	bullish signal	无	张西航	
+as_5	bearish signal	
+as_6	as_4+as_5	合并指标	
+as_8	顶底探测	the dip	无	张西航	
+as_9	the top	
+as_10	froming bottom	
+as_11	froming head	
+as_12	as_8+as_9	
+as_13	趋势跟踪	uptrend start	无	张西航	
+as_14	in uptrend	
+as_15	uptrend end	
+as_16	as_13+as_15	
+ext_screener_magic_day_trading_buy	盘前机会	买	无	张西航	
+ext_screener_magic_day_trading_sell	卖	
+ext_screener_magic_day_trading_strong_buy	强烈买入	
+ext_screener_magic_day_trading_strong_sell	强烈卖出	
+ext_screener_opt_block	期权大单	期权大单选股	期权大单	赵骏	as_7
+ext_screener_magic_signal_ad	运营活动	T个交易日胜率100%的10支涨+跌	90日收益	张西航	
+ext_screener_peak_seeker_ad	
+ext_screener_trend_sight_ad
+
+
+ext_screener_magic_day_trading_ad
+
+magic_day_trading广告页	
+ext_screener_all_index_ad	收费指标汇聚	收费指标汇聚	
+ext_screener_seo_signal_bullish	T个交易日内胜率达到X%的N支代码	无	
+ext_screener_seo_signal_bearish	
+ext_screener_seo_peak_bullish	
+ext_screener_seo_peak_bearish	
+ext_screener_seo_trend_bullish	
+ext_screener_seo_trend_bearish	
+ext_screener_seo_home_hot_stock	6个指标的市值TOPN+人工运营的3支代码	SEO热点股票	
+
+
+2.2 异动
+id	业务	说明	结果	责任人	备注
+am_1	主力资金	主力资金-1min信号	净值信号	张西航	
+am_2	主力资金-5min信号	
+ext_mover_opt_call_block_buy	期权大单	期权大单-call-buy	期权大单	赵骏	老版本
+
+ext_mover_opt_call_block_sell	期权大单-call-sell
+ext_mover_opt_call_block_unknown	期权大单-call-unknow
+ext_mover_opt_put_block_buy	期权大单-put-buy
+ext_mover_opt_put_block_sell	期权大单-put-sell
+ext_mover_opt_put_block_unknown	期权大单-put-unknow
+ext_mover_opt_flow_monitor	期权大单-flow-monitor	新版本
+ext_mover_magic_prophet_buy	神奇先知	
+神奇先知	杨文园	
+ext_mover_magic_prophet_sell	
+
+ext_mover_magic_prophet_30m_buy	
+
+ext_mover_magic_prophet_30m_sell	
+
+ext_mover_magic_signal_buy	神奇电波	神奇电波买信号	无	王正强	
+ext_mover_magic_signal_sell	神奇电波卖信号	
+ext_mover_magic_signal_minute	SEO付费FEED流	神奇电波分钟信号	SEO付费FEED流	张西航	
+ext_mover_magic_signal_day	神奇电波日线信号	
+ext_mover_peak_seeker_day	顶底探测日线信号	
+ext_mover_trend_sight_day	趋势跟踪日线信号	
+
+
+2.3 扩展指标
+id	业务	说明	结果	责任人
+ext_metric_premium	期权计算	溢价
+Premium	快照指标
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+
+
+
+ 
+
+牛龙飞
+ext_metric_intrinsic_value	内在价值
+IntrinsicValue
+ext_metric_extrinsic_value	
+时间价值
+
+ExtrinsicValue
+
+ext_metric_valid_leverage	有效杠杆
+ValidLeverage
+ext_metric_delta	Delta
+ext_metric_rho	Rho
+ext_metric_theta	Theta
+ext_metric_iv	
+IV
+
+隐含波动率
+
+ext_metric_leverage_ratio	杠杆倍数
+LeverageRatio
+ext_metric_gamma	OptionGamma
+ext_metric_vega	OptionVega
+
+
+2.4 统计
+id	业务	说明	结果	责任人	备注
+ext_stat_opt_block_count	期权大单	期权大单异动成交统计（block）	期权大单统计	张西航	ac_1
+ext_stat_opt_order_count	期权大单异动成交统计（flow-monitor）	
+ext_stat_opt_order_turnover	期权大单异动成交额统计	
+
+
+赞同
+成为第一个赞同者
+设计文档编辑标签
+添加头像
+写评论…
+基于 Atlassian Confluence 10.2.23 (node127: 547197cb) 技术构建 报告缺陷 Atlassian 新闻
+Atlassian
