@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
+<title>策略：低开折价回踩 1:2 · A股 20 年回测</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<style>
+body{font-family:"Microsoft YaHei",-apple-system,sans-serif;background:#f6f7f9;color:#1f2329;margin:0;padding:24px}
+.wrap{max-width:1360px;margin:0 auto} h1{font-size:22px;margin:0 0 6px} h2{font-size:16px;margin:26px 0 10px}
+.sub{color:#646a73;font-size:13px;margin-bottom:14px}
+.tldr{background:#fff;border-left:4px solid #3370ff;padding:14px 18px;font-size:14px;line-height:1.9;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+.kpi div{background:#fff;padding:14px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.kpi b{display:block;font-size:21px;color:#c0392b;margin-top:4px} .kpi span{font-size:12px;color:#646a73}
+.rule{background:#fff;padding:14px 18px;font-size:13.5px;line-height:1.9;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.pos{color:#c0392b;font-weight:600} .neg{color:#1e7e34;font-weight:600}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:12.5px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+th,td{border:1px solid #e5e6eb;padding:6px 8px;text-align:center;white-space:nowrap}
+th{background:#f2f3f5;font-weight:600} td.name{text-align:left;font-weight:600} td.num{font-variant-numeric:tabular-nums}
+.note{margin-top:16px;padding:12px 16px;background:#fff;border-left:3px solid #3370ff;font-size:12.5px;line-height:1.8;color:#4e5969}
+#eq{width:100%;height:360px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-top:12px}
+</style></head><body><div class="wrap">
+<h1>策略：低开折价回踩（Gap-Discount 1:2）· A股 20 年回测</h1>
+<div class="sub">窗口 2007-01-01 ~ 2026-12-11（20 个完整自然年）｜本地 5,221 只 A股日线 + 4 套自研信号 179,571 条｜−9.5%~−3% / +8%/−16%/30日 / T+1 / 涨跌停约束 / 10 槽位 / 0.3% 双边成本</div>
+<div class="tldr">
+<b>结论：A股能跑出正向结果，但比美股薄，且信号极少（20 年仅 714 笔、年均 35.7 笔）。</b><br>
+命中低开折价条件 <b>714 笔</b>（去重 650 只股票），单笔净期望 <span class="pos">+0.751%</span>、胜率 <span class="pos">59.38%</span>、PF <span class="pos">1.178</span>，20 年中 <b>12/20 年为正</b>；10 槽位组合累计 <span class="pos">+44.0%</span>（简单叠加、未复利），最大回撤 <span class="neg">-26.3%</span>。
+</div>
+<div class="kpi">
+<div><span>单笔净期望</span><b>+0.751%</b></div>
+<div><span>胜率（扣成本后）</span><b>59.38%</b></div>
+<div><span>盈亏比 PF</span><b>1.178</b></div>
+<div><span>组合最大回撤</span><b>-26.3%</b></div>
+</div>
+<h2>一、A股规则（相对美股版改造）</h2>
+<div class="rule">
+1. <b>信号池</b>：A股本地 20 年自研全量信号（V3 / D1 / D2 / 弱市反弹），按 <code>代码 + 信号日 + 策略</code> 去重。<br>
+2. <b>入场</b>：信号日次日开盘，<code>gap = 次日开盘 / 信号日收盘 − 1</code> ∈ <b>[−9.5%, −3%]</b>（主板 ±10% 跌停板下可成交区间）；开盘跌停封死则放弃。<br>
+3. <b>T+1</b>：入场当日不可卖出，从次一交易日起判止盈止损；涨停/跌停封死当日不可成交，顺延至下一可成交日。<br>
+4. <b>出场</b>：<b>+8% 止盈 / −16% 止损 / 30 个交易日</b>，同日双触按止损；主板 ±10%、创业板/科创板 ±20%、北交所 ±30%、ST ±5%。<br>
+5. <b>仓位</b>：等权 <b>10 个槽位</b>，每笔 10% 资金，低开更深优先，成本 0.3% 双边。<br>
+<b>出场分布</b>：止盈 383 笔 / 止损 110 笔 / 到期 221 笔；实际入选 10 槽位 576 笔。
+</div>
+<h2>二、10 槽位资金曲线（月末，简单叠加未复利）</h2>
+<div id="eq"></div>
+<h2>三、分年度</h2>
+<table><thead><tr><th>年份</th><th>笔数</th><th>胜率</th><th>单笔净期望</th><th>10 槽位组合贡献</th></tr></thead><tbody><tr><td class="name">2007</td><td class="num">4</td><td>100.00%</td><td class="pos">+8.794%</td><td class="pos">+3.52%</td></tr><tr><td class="name">2008</td><td class="num">19</td><td>57.89%</td><td class="neg">-2.097%</td><td class="neg">-3.98%</td></tr><tr><td class="name">2009</td><td class="num">8</td><td>100.00%</td><td class="pos">+9.052%</td><td class="pos">+7.24%</td></tr><tr><td class="name">2010</td><td class="num">17</td><td>94.12%</td><td class="pos">+7.630%</td><td class="pos">+12.97%</td></tr><tr><td class="name">2011</td><td class="num">34</td><td>38.24%</td><td class="neg">-3.613%</td><td class="neg">-3.95%</td></tr><tr><td class="name">2012</td><td class="num">13</td><td>46.15%</td><td class="neg">-3.935%</td><td class="neg">-5.12%</td></tr><tr><td class="name">2013</td><td class="num">32</td><td>53.12%</td><td class="pos">+0.357%</td><td class="pos">+0.31%</td></tr><tr><td class="name">2014</td><td class="num">12</td><td>66.67%</td><td class="pos">+1.906%</td><td class="pos">+2.29%</td></tr><tr><td class="name">2015</td><td class="num">7</td><td>71.43%</td><td class="pos">+1.652%</td><td class="pos">+1.16%</td></tr><tr><td class="name">2016</td><td class="num">20</td><td>75.00%</td><td class="pos">+2.512%</td><td class="pos">+5.02%</td></tr><tr><td class="name">2017</td><td class="num">15</td><td>40.00%</td><td class="neg">-2.901%</td><td class="neg">-4.35%</td></tr><tr><td class="name">2018</td><td class="num">96</td><td>55.21%</td><td class="neg">-0.390%</td><td class="neg">-4.70%</td></tr><tr><td class="name">2019</td><td class="num">54</td><td>62.96%</td><td class="pos">+2.142%</td><td class="pos">+10.46%</td></tr><tr><td class="name">2020</td><td class="num">66</td><td>69.70%</td><td class="pos">+3.458%</td><td class="pos">+18.84%</td></tr><tr><td class="name">2021</td><td class="num">33</td><td>60.61%</td><td class="pos">+1.270%</td><td class="pos">+4.19%</td></tr><tr><td class="name">2022</td><td class="num">32</td><td>65.62%</td><td class="pos">+1.753%</td><td class="pos">+5.61%</td></tr><tr><td class="name">2023</td><td class="num">38</td><td>47.37%</td><td class="neg">-1.237%</td><td class="neg">-4.70%</td></tr><tr><td class="name">2024</td><td class="num">35</td><td>37.14%</td><td class="neg">-4.224%</td><td class="neg">-13.15%</td></tr><tr><td class="name">2025</td><td class="num">133</td><td>68.42%</td><td class="pos">+2.960%</td><td class="pos">+23.35%</td></tr><tr><td class="name">2026</td><td class="num">46</td><td>41.30%</td><td class="neg">-3.106%</td><td class="neg">-11.03%</td></tr></tbody></table>
+<h2>四、按信号来源</h2>
+<table><thead><tr><th>策略</th><th>笔数</th><th>胜率</th><th>单笔净期望</th><th>PF</th></tr></thead><tbody><tr><td class="name">V3 形态选股</td><td class="num">44</td><td>61.36%</td><td class="pos">+1.712%</td><td class="num">1.514</td></tr><tr><td class="name">D1 · MA60回踩</td><td class="num">86</td><td>61.63%</td><td class="pos">+1.130%</td><td class="num">1.286</td></tr><tr><td class="name">D2 · MA60缠绕</td><td class="num">522</td><td>58.05%</td><td class="pos">+0.596%</td><td class="num">1.141</td></tr><tr><td class="name">弱市反弹</td><td class="num">62</td><td>66.13%</td><td class="pos">+0.855%</td><td class="num">1.168</td></tr></tbody></table>
+<h2>五、成本敏感性</h2>
+<table><thead><tr><th>双边成本</th><th>单笔净期望</th><th>胜率</th><th>PF</th></tr></thead><tbody><tr><td>0.1%</td><td class="pos">+0.951%</td><td>59.52%</td><td>1.230</td></tr><tr><td>0.2%</td><td class="pos">+0.851%</td><td>59.38%</td><td>1.204</td></tr><tr><td>0.3%</td><td class="pos">+0.751%</td><td>59.38%</td><td>1.178</td></tr><tr><td>0.5%</td><td class="pos">+0.551%</td><td>58.96%</td><td>1.128</td></tr><tr><td>0.8%</td><td class="pos">+0.251%</td><td>58.68%</td><td>1.057</td></tr></tbody></table>
+<div class="note"><b>已知风险：</b>① A股本地日线为前复权口径，历史除权已对齐，但盘中涨跌停封死的判定用收盘价近似，涨停打开/跌停撬板情形会有偏差；② 股票池 5,221 只不含退市股，存在幸存者偏差；③ 信号池本身按自研策略 20 年全量生成，未含 ST/一字板等实盘全量过滤，部分信号实盘无法成交；④ 组合收益为固定 10% 仓位简单叠加，未复利；⑤ 参数（−9.5%/−3%/+8%/−16%/30日）沿用美股版，未在 A股重新寻优，非滚动前推。<br>
+<b>来源与时点：</b>E:/THS OPC/日常对话/运营功能之收费选股指标/A股 本地日线 2005–2026 + 自研 4 套信号；运行于 2026-12-22。
+</div></div>
+<script>
+var CD = {"labels": ["2007-03", "2007-05", "2007-06", "2007-11", "2008-03", "2008-04", "2008-05", "2008-06", "2008-07", "2008-08", "2008-09", "2008-10", "2008-11", "2008-12", "2009-05", "2009-06", "2009-07", "2009-09", "2009-10", "2009-11", "2010-01", "2010-02", "2010-03", "2010-04", "2010-05", "2010-10", "2011-01", "2011-04", "2011-08", "2011-09", "2011-11", "2012-04", "2012-06", "2012-07", "2012-10", "2013-02", "2013-03", "2013-04", "2013-06", "2013-07", "2013-08", "2013-09", "2013-11", "2013-12", "2014-01", "2014-03", "2014-04", "2014-05", "2014-07", "2014-09", "2014-10", "2014-11", "2014-12", "2015-01", "2015-07", "2015-11", "2016-01", "2016-02", "2016-03", "2016-04", "2016-05", "2016-06", "2016-07", "2016-08", "2016-09", "2017-01", "2017-02", "2017-03", "2017-04", "2017-05", "2017-06", "2017-07", "2017-08", "2017-09", "2017-10", "2017-11", "2018-01", "2018-02", "2018-03", "2018-04", "2018-05", "2018-06", "2018-07", "2018-08", "2018-09", "2018-10", "2018-11", "2018-12", "2019-01", "2019-05", "2019-06", "2019-07", "2019-08", "2019-09", "2019-10", "2019-11", "2019-12", "2020-01", "2020-02", "2020-03", "2020-04", "2020-06", "2020-07", "2020-08", "2020-09", "2020-10", "2020-11", "2020-12", "2021-01", "2021-02", "2021-03", "2021-04", "2021-05", "2021-06", "2021-07", "2021-08", "2021-09", "2021-10", "2021-12", "2022-01", "2022-02", "2022-03", "2022-04", "2022-05", "2022-06", "2022-07", "2022-08", "2022-09", "2022-10", "2022-11", "2022-12", "2023-01", "2023-04", "2023-05", "2023-06", "2023-07", "2023-08", "2023-09", "2023-10", "2023-11", "2024-01", "2024-02", "2024-04", "2024-05", "2024-06", "2024-07", "2024-08", "2024-09", "2025-01", "2025-02", "2025-04", "2025-05", "2025-06", "2025-07", "2025-08", "2025-10", "2025-12", "2026-02", "2026-03", "2026-04", "2026-05", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"], "eq": [0.95, 1.98, 2.75, 3.52, 5.11, 6.2, 5.05, -3.19, -2.42, -1.65, -3.55, -2.78, -1.24, -0.47, 0.3, 1.63, 3.11, 3.88, 4.65, 6.77, 8.02, 9.69, 10.46, 11.23, 12.77, 19.75, 20.15, 18.52, 17.37, 18.14, 15.8, 17.34, 16.69, 12.74, 10.68, 11.45, 5.29, 5.51, 6.28, 7.72, 8.53, 9.3, 7.67, 10.21, 10.98, 9.91, 10.68, 11.23, 12.0, 12.77, 13.54, 12.29, 12.74, 16.45, 14.58, 14.43, 10.36, 11.9, 13.44, 14.21, 15.95, 16.72, 17.58, 18.35, 19.6, 19.45, 19.42, 19.16, 15.1, 16.02, 16.79, 19.03, 17.55, 18.32, 17.07, 16.73, 15.87, 23.42, 28.37, 26.95, 22.08, 20.36, 14.61, 12.12, 12.11, 10.24, 9.53, 10.4, 17.53, 18.07, 16.89, 17.73, 22.86, 22.5, 22.24, 19.48, 21.02, 17.18, 25.28, 27.97, 28.18, 40.01, 41.99, 41.68, 40.44, 38.55, 38.32, 39.7, 38.07, 38.84, 38.11, 39.72, 39.12, 37.02, 37.72, 42.77, 44.31, 45.61, 43.89, 43.03, 44.67, 43.51, 40.3, 43.38, 43.0, 44.87, 45.18, 45.95, 48.35, 48.23, 49.5, 52.41, 49.57, 48.18, 50.29, 46.66, 44.87, 43.24, 45.33, 44.8, 39.91, 40.68, 41.4, 33.89, 29.68, 26.9, 30.87, 31.64, 33.18, 33.09, 32.58, 35.82, 39.0, 43.0, 48.4, 54.23, 55.0, 57.07, 52.49, 51.54, 47.51, 46.92, 44.68, 44.59, 42.4, 43.97]};
+echarts.init(document.getElementById('eq')).setOption({
+  tooltip: { trigger: 'axis' },
+  grid: { left: 55, right: 20, top: 30, bottom: 40 },
+  xAxis: { type: 'category', data: CD.labels },
+  yAxis: { type: 'value', name: '累计%' },
+  series: [
+    { name: '10槽位累计收益', type: 'line', data: CD.eq, smooth: true,
+      lineStyle: { color: '#c0392b', width: 2 }, areaStyle: { color: '#fdeaea' } }
+  ]
+});
+</script></body></html>
