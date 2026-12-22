@@ -26,6 +26,8 @@ archive/*/bars_backup_sina/
 archive/*/tmp/
 archive/*/tmp_bars/
 archive/*/output_research/
+# 接口全量原始明细（11M，可由 ainvest us-signals 接口重拉）
+archive/*/signals_all.csv
 archive/*/reports/
 
 # 本地会话记忆与配置（不上传）

@@ -220,7 +220,7 @@ cmp_table = f'''<table><thead>
 </thead><tbody>{''.join(rows_html)}</tbody></table>'''
 
 year_table = f'''<table><thead>
-<tr><th rowspan="2">年份</th><th colspan="4" style="background:#eef3ff">美股原本规则 (+8%/−15%)</th><th colspan="4" style="background:#fff2e8">1:1 (+8%/−8%)</th></tr>
+<tr><th rowspan="2">年份</th><th colspan="4" style="background:#eef3ff">美股原本规则（按信号自带参数）</th><th colspan="4" style="background:#fff2e8">1:1（止损 = −止盈幅度）</th></tr>
 <tr><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th></tr>
 </thead><tbody>{''.join(year_html)}</tbody></table>'''
 
