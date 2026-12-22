@@ -215,6 +215,45 @@ def bars_json(code):
     return body, 200
 
 
+# 5 年接口信号看板：按需读未复权日线（与回放口径一致），覆盖 data/bars + 补抓目录
+BARS5Y_DIRS = [os.path.join(BASE, "data", "bars"),
+               os.path.join(BASE, "archive", "2026-12-22", "tmp_bars")]
+_BARS5Y_CACHE = {}
+
+
+def bars5y_json(code):
+    """返回 {k, bars:[[date,o,h,l,c,v],...]}，未复权，与 5 年回放/信号价一致。"""
+    with _lock:
+        hit = _BARS5Y_CACHE.get(code)
+    if hit is not None:
+        return hit, 200
+    safe = str(code).replace("/", "_").replace("\\", "_")
+    rows = []
+    for d in BARS5Y_DIRS:
+        p = os.path.join(d, safe + ".csv.gz")
+        if not os.path.exists(p):
+            continue
+        with gzip.open(p, "rt", encoding="utf-8", errors="ignore") as f:
+            for row in csv.DictReader(f):
+                try:
+                    rows.append([row["date"], round(float(row["open"]), 4),
+                                 round(float(row["high"]), 4), round(float(row["low"]), 4),
+                                 round(float(row["close"]), 4),
+                                 int(float(row.get("volume") or 0))])
+                except (ValueError, TypeError, KeyError):
+                    continue
+        break
+    if not rows:
+        return json.dumps({"error": f"缺少 {code} 的行情文件"}, ensure_ascii=False).encode("utf-8"), 404
+    body = json.dumps({"k": code, "bars": rows}, ensure_ascii=False,
+                      separators=(",", ":")).encode("utf-8")
+    with _lock:
+        if len(_BARS5Y_CACHE) >= 80:
+            _BARS5Y_CACHE.clear()
+        _BARS5Y_CACHE[code] = body
+    return body, 200
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, **kw):
         super().__init__(*a, directory=ROOT, **kw)
@@ -267,6 +306,26 @@ class Handler(SimpleHTTPRequestHandler):
                 self.wfile.write(body)
             except (ConnectionError, OSError):
                 pass      # 浏览器切走/刷新会主动断开，不是错误
+            return
+        if path == "/api/bars5y":
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+            code = (q.get("code") or [""])[0].strip()
+            if not code:
+                self._json({"error": "缺少 code"}, 400)
+                return
+            try:
+                body, code_http = bars5y_json(code)
+            except Exception as e:  # noqa: BLE001
+                self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+                return
+            self.send_response(code_http)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            try:
+                self.wfile.write(body)
+            except (ConnectionError, OSError):
+                pass
             return
         if path == "/api/status":
             self._json(read_status())

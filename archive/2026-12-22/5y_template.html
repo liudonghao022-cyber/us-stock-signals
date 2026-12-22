@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>5 年接口信号 · 信号看板</title>
+<style>
+/*__CSS__*/
+/* ===== 5年看板专属覆盖 ===== */
+#tbl th[data-k="n"],#tbl tbody td:first-child:not(.empty){display:table-cell !important}
+#tbl th[data-k="n"]{text-align:left}
+#tbl td[data-k="n"]{text-align:left;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+#tbl th,#tbl td{font-size:11.5px;padding:3px 6px}
+#tbl th.actcol{background:#e8f0fe;color:#2563eb}
+#tbl td.actcol{background:#f5f9ff}
+#tbl td.mono{font-variant-numeric:tabular-nums}
+#tbl tr.sel td{background:#e8f0fe}
+#cfloat.hide{display:none}
+/* 原看板靠 .on 显示浮窗，这里改成 remove(.hide) 即显示 */
+#cfloat:not(.hide){display:flex !important}
+/* 点击行后 K 线以固定浮窗跳出，保证在视口内可见，不被宽表格挤出屏幕 */
+#cfloat{position:fixed !important;right:18px !important;top:108px !important;
+        width:min(62vw,860px) !important;height:calc(100vh - 128px) !important;
+        z-index:60;box-shadow:0 14px 44px rgba(15,23,42,.24);border:1px solid #d8dde6}
+#cfloat #chart{height:390px}
+.filters{top:52px}
+.selrow{background:#fffbeb !important}
+.badge{display:inline-block;padding:1px 6px;border-radius:4px;font-size:11px;font-weight:600}
+.badge.es{background:#e8f0fe;color:#1d4ed8}
+.badge.ce{background:#f3e8ff;color:#7e22ce}
+.tagoff{background:#f3f4f6;color:#9ca3af;border-color:#e5e7eb}
+.hint{color:#9ca3af;font-size:12.5px;padding:16px}
+#cinfo .kv{display:grid;grid-template-columns:repeat(2,1fr);gap:4px 10px;margin:6px 0 10px;font-size:12px}
+#cinfo .kv b{color:#1f2430}
+#cinfo .sec{font-size:12px;font-weight:700;color:#92400e;margin:10px 0 4px;border-top:1px dashed #f3d9a0;padding-top:8px}
+#loading{display:none;margin:8px 20px;padding:8px 12px;background:#e8f0fe;border:1px solid #b7cdfb;border-radius:6px;color:#1d4ed8;font-size:12.5px}
+#cclose.on{background:#2563eb;color:#fff;border-color:#2563eb}
+</style>
+</head>
+<body>
+<header>
+  <h1>5 年接口信号 · 信号看板 <small id="sub">2021-01 ~ 2026-12｜点击任意一行弹出 K 线走势图</small>
+    <a href="index.html" style="float:right;font-size:13px;font-weight:400;color:#2563eb;text-decoration:none">← 回项目主看板</a>
+  </h1>
+  <div id="updInfoBar" style="font-size:12.5px;color:#6b7280;margin-top:4px">
+    数据源：接口 5 年明细（76,611 条，SELECTED 50,137 条）｜次日开盘价入场｜K 线为未复权原始价，与回放口径一致
+    ｜本地打开：<code>python dashboard/serve.py --port 8791</code> → <code>http://127.0.0.1:8791/5y.html</code>
+  </div>
+</header>
+<div id="loading">正在加载该标的 K 线…</div>
+
+<section class="filters">
+  <div class="f"><label>策略</label>
+    <select id="fstrat" style="min-width:168px"><option value="">全部策略</option></select></div>
+  <div class="f"><label>类别</label>
+    <select id="fcls" style="min-width:96px"><option value="">全部</option><option value="ES">股票 ES</option><option value="CE">ETF CE</option></select></div>
+  <div class="f"><label>状态</label>
+    <select id="fstat" style="min-width:120px"><option value="SELECTED" selected>SELECTED（已选）</option><option value="">全部状态</option><option value="BELOW_CUTOFF">BELOW_CUTOFF</option></select></div>
+  <div class="f"><label>年份</label>
+    <select id="fyear" style="min-width:88px"><option value="">全部</option></select></div>
+  <div class="f"><label>代码 / 名称</label><input id="kw" placeholder="如 AAPL" style="width:130px"></div>
+  <div class="f"><label>信号日</label>
+    <div style="display:flex;gap:5px;align-items:center"><input type="date" id="d1"><span style="color:#c0c5cf">~</span><input type="date" id="d2"></div></div>
+  <div class="f"><label>口径（决定出场/收益列与图上止盈止损框）</label>
+    <select id="fmode" style="min-width:250px">
+      <option value="1:2" selected>1:2 · +8% / −16% / 30日（统一规则）</option>
+      <option value="1:1">1:1 · +8% / −8% / 30日（统一规则）</option>
+      <option value="official">官方自带参数（各策略原档，按 returnPct）</option>
+    </select></div>
+  <div class="f"><label>出场结果</label>
+    <select id="fexit" style="min-width:110px"><option value="">全部</option><option value="TP">止盈 TP</option><option value="SL">止损 SL</option><option value="EXP">到期 EXP</option></select></div>
+  <div class="f"><label>收益率区间 %</label>
+    <div style="display:flex;gap:5px;align-items:center"><input type="number" id="rmin" placeholder="下限" style="width:76px"><input type="number" id="rmax" placeholder="上限" style="width:76px"></div></div>
+  <div class="f"><label>&nbsp;</label>
+    <div style="display:flex;gap:7px">
+      <button class="primary" id="reset">重置</button>
+      <button id="exp">导出 CSV</button>
+      <button id="tblonly">只看表格</button>
+    </div></div>
+</section>
+
+<section class="stats" id="stats"></section>
+
+<main>
+  <div class="left card">
+    <div class="tablewrap"><table id="tbl"><thead><tr>
+      <th class="l" data-k="st">策略</th>
+      <th class="l" data-k="c">代码</th>
+      <th class="l" data-k="n">名称</th>
+      <th data-k="y">类型</th>
+      <th data-k="d">信号日</th>
+      <th data-k="e">建仓日</th>
+      <th data-k="cl">信号日收盘</th>
+      <th data-k="en">建仓价(开盘)</th>
+      <th data-k="tp">止盈%</th>
+      <th data-k="sl">止损%</th>
+      <th data-k="hd">持有日</th>
+      <th data-k="ex">出场</th>
+      <th data-k="ret">收益率%</th>
+      <th data-k="r1">1:1收益%</th>
+      <th data-k="r2">1:2收益%</th>
+      <th data-k="sco">评分</th>
+      <th class="l" data-k="src">来源</th>
+      <th class="l" data-k="ms">市场</th>
+    </tr></thead><tbody id="tb"></tbody></table></div>
+    <div class="pager">
+      <span id="pinfo"></span>
+      <select id="psize"><option>50</option><option selected>100</option><option>200</option><option>500</option></select>
+      <button id="prev">上一页</button><button id="next">下一页</button>
+    </div>
+  </div>
+
+  <aside class="right card hide" id="cfloat">
+    <div class="ctools" id="cfhead">
+      <button id="czin">放大 +</button><button id="czout">缩小 −</button>
+      <button id="call">全览</button><button id="cfocus">回到信号</button>
+      <button id="cfit" title="默认纵轴按屏幕内K线高低点算；点一下强制把止盈/止损价位全部纳入">含止盈止损</button>
+      <button id="cprev">‹ 上一信号</button><button id="cnext">下一信号 ›</button>
+      <span class="lg">
+        <span><i class="dot" style="background:#f59e0b"></i>MA5</span>
+        <span><i class="dot" style="background:#7c3aed"></i>MA10</span>
+        <span><i class="dot" style="background:#2563eb"></i>MA20</span>
+        <span><i class="dot" style="background:#9ca3af"></i>MA60</span>
+      </span>
+      <button id="cclose" title="关闭（Esc）">✕</button>
+    </div>
+    <div class="cbody">
+      <div class="cplot">
+        <canvas id="chart"></canvas>
+        <div class="chartsnap" id="chartsnap"></div>
+      </div>
+      <div class="sigdrawer" id="sigdrawer">
+        <div class="sigpanel" id="sigpanel">
+          <div class="sigpanel-head"><b>信号详情 · 目标价 / 出场结果</b>
+            <button id="sigfold" title="收起信号区，只留 K 线">收起 ▸</button></div>
+          <div class="sigpanel-body cinfo" id="cinfo"></div>
+        </div>
+        <button class="sighandle" id="sighandle" title="展开信号区">信号 ◂</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script src="data/signals_5y.js"></script>
+<script>
+/*__CHART_JS__*/
+/*__BIND_JS__*/
+/*__APP_JS__*/
+</script>
+</body></html>
