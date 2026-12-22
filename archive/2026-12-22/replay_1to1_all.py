@@ -202,16 +202,20 @@ td.num{font-variant-numeric:tabular-nums} tr.total td{outline:1px solid #bbbfc8;
 </style>'''
 
 NOTE = (f'<div class="note"><b>仅止盈</b>=先摸止盈且未先破止损 ÷ 全部可回放；'
-        f'<b>净胜</b>=止盈 + 30日到期浮盈 ÷ 全部可回放；'
+        f'<b>净胜</b>=止盈 + 到期浮盈 ÷ 全部可回放；'
         f'<b>均收</b>=已平仓平均收益%；<b>PF</b>=盈利总额/亏损总额；'
         f'<b>* 号</b>=样本&lt;30条。<br>'
+        f'<b>各策略实际参数（取自信号文件）：</b>主流策略 +8% 止盈 / −15% 止损 / 30 日；'
+        f'<b>弱市反弹特殊</b>——止盈 +6%~+8%（中位 7.12%）、止损 −3%~−13.9%（中位 −3.56%，163/467 条为 −3%）、'
+        f'持有 10 日，因此它的「原本规则」止损远紧于 −15%，1:1 口径（止损 = −止盈幅度，约 −6%~−8%）'
+        f'反而比原本规则更宽松，这是弱市反弹 1:1 胜率高于原本规则的原因。<br>'
         f'<b>数据口径：</b>本地不复权日线（data/bars + 新浪补抓），可回放 {len(res["rr1"]):,}/{len(sel):,} 条'
         f'（{len(res["rr1"])/len(sel):.2%}）；基线回放与接口出场一致率 '
         f'{match["MATCH"]/(match["MATCH"]+match["DIFF"]):.2%}，与后台复权口径存在差异，结论看两套口径的相对变化。'
         f'同日双触按止损，未扣交易成本。</div>')
 
 cmp_table = f'''<table><thead>
-<tr><th rowspan="2">策略</th><th colspan="5" style="background:#eef3ff">美股原本规则 · 股票 (+8%/−15%)</th><th colspan="5" style="background:#eef3ff">美股原本规则 · ETF</th><th colspan="5" style="background:#fff2e8">1:1 · 股票 (+8%/−8%)</th><th colspan="5" style="background:#fff2e8">1:1 · ETF (+8%/−8%)</th></tr>
+<tr><th rowspan="2">策略</th><th colspan="5" style="background:#eef3ff">美股原本规则 · 股票 ES</th><th colspan="5" style="background:#eef3ff">美股原本规则 · ETF CE</th><th colspan="5" style="background:#fff2e8">1:1 · 股票 ES</th><th colspan="5" style="background:#fff2e8">1:1 · ETF CE</th></tr>
 <tr><th>建仓</th><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th><th>建仓</th><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th><th>建仓</th><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th><th>建仓</th><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th></tr>
 </thead><tbody>{''.join(rows_html)}</tbody></table>'''
 
@@ -223,7 +227,7 @@ year_table = f'''<table><thead>
 doc_cmp = f'''<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8">
 <title>5年信号 原本规则 vs 1:1 盈亏比</title>{STYLE}</head><body><div class="wrap">
 <h1>5 年全历史信号 · 原本规则 vs 1:1 盈亏比（策略 × 股票/ETF）</h1>
-<div class="sub">信号日 2021-01-04 ~ 2026-12-17｜可回放 {len(res['rr1']):,} 条｜原本规则：+8% 止盈 / −15% 止损 / 30 日；1:1：止盈不变、止损收紧到 −止盈幅度（弱市反弹 +6%/−6%），30 日到期</div>
+<div class="sub">信号日 2021-01-04 ~ 2026-12-17｜可回放 {len(res['rr1']):,} 条｜原本规则按各策略信号自带参数（主流 +8%/−15%/30日，弱市反弹 +6%~+8%/−3%~−13.9%/10日）；1:1：止盈不变、止损 = −止盈幅度，到期日不变</div>
 <div class="legend"><span class="b50">≥50% 高</span><span class="b40">40~50% 中高</span><span class="b30">30~40% 中低</span><span class="b0">&lt;30% 低</span></div>
 <h2>一、各策略 × 股票/ETF：两套口径对照</h2>
 {cmp_table}
@@ -238,12 +242,17 @@ print('对照报告 →', HTML_CMP, flush=True)
 if os.path.exists(HTML_MAIN):
     doc_main = open(HTML_MAIN, encoding='utf-8').read()
     marker = '</div></body></html>'
-    if '五、两套口径对照' not in doc_main and marker in doc_main:
-        extra = ('<h2>五、美股原本规则 vs 1:1 盈亏比（策略 × 股票/ETF，本地回放）</h2>'
-                 + cmp_table
-                 + '<h2>六、按年度：两套口径对照</h2>'
-                 + year_table
-                 + NOTE)
-        doc_main = doc_main.replace(marker, extra + '\n' + marker, 1)
-        open(HTML_MAIN, 'w', encoding='utf-8').write(doc_main)
-        print('已追加到主报告 →', HTML_MAIN, flush=True)
+    # 先去掉旧的第五、六章，保证重复运行时表头与说明可更新
+    cut = doc_main.find('<h2>五、')
+    if cut != -1:
+        doc_main = doc_main[:cut]
+    extra = ('<h2>五、美股原本规则 vs 1:1 盈亏比（策略 × 股票/ETF，本地回放）</h2>'
+             + cmp_table
+             + '<h2>六、按年度：两套口径对照</h2>'
+             + year_table
+             + NOTE)
+    if marker not in doc_main:
+        doc_main = doc_main.rstrip() + '\n'
+    doc_main = doc_main + extra + '\n' + marker
+    open(HTML_MAIN, 'w', encoding='utf-8').write(doc_main)
+    print('已更新主报告第五、六章 →', HTML_MAIN, flush=True)

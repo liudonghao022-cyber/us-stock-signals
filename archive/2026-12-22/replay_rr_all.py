@@ -196,20 +196,21 @@ td.num{{font-variant-numeric:tabular-nums}} tr.total td{{outline:1px solid #bbbf
 .note{{margin-top:16px;padding:12px 16px;background:#fff;border-left:3px solid #3370ff;font-size:12.5px;line-height:1.8;color:#4e5969}}
 </style></head><body><div class="wrap">
 <h1>5 年全历史信号 · 1:1 vs 1:2 盈亏比（策略 × 股票 ES / ETF CE）</h1>
-<div class="sub">信号日 2021-01-04 ~ 2026-12-17｜可回放 {len(res['rr1']):,} 条｜1:1 = 止盈 +8% / 止损 −8%；1:2 = 止盈 +8% / 止损 −16%（弱市反弹 +6% / −6% 与 +6% / −12%），30 日到期</div>
+<div class="sub">信号日 2021-01-04 ~ 2026-12-17｜可回放 {len(res['rr1']):,} 条｜1:1 = 止盈不变、止损 = −止盈幅度；1:2 = 止盈不变、止损 = −2×止盈幅度（主流 +8%/−8% 与 +8%/−16%；弱市反弹止盈 +6%~+8%、持有 10 日，对应 −6%~−8% 与 −12%~−16%）</div>
 <div class="legend"><span class="b50">≥50% 高</span><span class="b40">40~50% 中高</span><span class="b30">30~40% 中低</span><span class="b0">&lt;30% 低</span></div>
 <h2>一、各策略：1:1 vs 1:2，股票 ES / ETF CE 分开</h2>
 <table><thead>
-<tr><th rowspan="2">策略</th><th colspan="5" style="background:#eef3ff">1:1 (+8%/−8%) · 股票 ES</th><th colspan="5" style="background:#eef3ff">1:1 (+8%/−8%) · ETF CE</th><th colspan="5" style="background:#fff2e8">1:2 (+8%/−16%) · 股票 ES</th><th colspan="5" style="background:#fff2e8">1:2 (+8%/−16%) · ETF CE</th></tr>
+<tr><th rowspan="2">策略</th><th colspan="5" style="background:#eef3ff">1:1 · 股票 ES</th><th colspan="5" style="background:#eef3ff">1:1 · ETF CE</th><th colspan="5" style="background:#fff2e8">1:2 · 股票 ES</th><th colspan="5" style="background:#fff2e8">1:2 · ETF CE</th></tr>
 <tr><th>建仓</th><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th><th>建仓</th><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th><th>建仓</th><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th><th>建仓</th><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th></tr>
 </thead><tbody>{''.join(rows_html)}</tbody></table>
 <h2>二、按年度：1:1 vs 1:2</h2>
 <table><thead>
-<tr><th rowspan="2">年份</th><th colspan="4" style="background:#eef3ff">1:1 (+8%/−8%)</th><th colspan="4" style="background:#fff2e8">1:2 (+8%/−16%)</th></tr>
+<tr><th rowspan="2">年份</th><th colspan="4" style="background:#eef3ff">1:1（-止盈幅度）</th><th colspan="4" style="background:#fff2e8">1:2（−2×止盈幅度）</th></tr>
 <tr><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th><th>仅止盈</th><th>净胜</th><th>均收</th><th>PF</th></tr>
 </thead><tbody>{''.join(year_html)}</tbody></table>
 <div class="note"><b>仅止盈</b>=先摸止盈且未先破止损 ÷ 全部可回放；<b>净胜</b>=止盈 + 30日到期浮盈 ÷ 全部可回放；<b>均收</b>=已平仓平均收益%；<b>PF</b>=盈利总额/亏损总额；<b>* 号</b>=样本&lt;30条。<br>
-<b>数据口径：</b>本地不复权日线（data/bars + 新浪补抓），可回放 {len(res['rr1']):,}/{len(sel):,}（{len(res['rr1'])/len(sel):.2%}）；同日双触按止损，未扣交易成本。ES=股票、CE=ETF 取自信号文件 securityType 字段。</div>
+<b>数据口径：</b>本地不复权日线（data/bars + 新浪补抓），可回放 {len(res['rr1']):,}/{len(sel):,}（{len(res['rr1'])/len(sel):.2%}）；同日双触按止损，未扣交易成本。ES=股票、CE=ETF 取自信号文件 securityType 字段。<br>
+<b>弱市反弹特殊：</b>信号自带止盈 +6%~+8%、止损 −3%~−13.9%（中位 −3.56%）、持有 10 日；1:1 和 1:2 止损按 −止盈幅度 / −2×止盈幅度计算，对弱市反弹均宽于原本规则。</div>
 </div></body></html>'''
 open(HTML, 'w', encoding='utf-8').write(doc)
 print('HTML →', HTML, flush=True)
