@@ -138,6 +138,32 @@ for m, d in monthly:
         + ret_cell(d['avg']) + '</tr>'
     )
 
+# 并排对照表: 每策略一行，股票 / ETF 各自的胜率
+by_pair = {(name, cls): d for name, cls, d in detail}
+pair_rows = []
+for s in STRAT_CN:
+    d_es = by_pair.get((STRAT_CN[s], '股票'))
+    d_ce = by_pair.get((STRAT_CN[s], 'ETF'))
+    d_all = by_pair.get((STRAT_CN[s], '全部'))
+    def blk(d):
+        if not d: return '<td class="na">-</td><td class="na">-</td><td class="na">-</td>'
+        sm = d['n'] < 30
+        return f'<td class="num">{d["n"]}</td>' + cell(d['r_tp'], sm) + cell(d['r_net'], sm)
+    pair_rows.append(
+        f'<tr><td class="name">{html.escape(STRAT_CN[s])}</td>'
+        + blk(d_es) + blk(d_ce)
+        + f'<td class="num">{d_all["n"]}</td>' + cell(d_all['r_tp']) + cell(d_all['r_net']) + '</tr>'
+    )
+d_es = by_pair[('全体合计', '股票')]
+d_ce = by_pair[('全体合计', 'ETF')]
+d_all = by_pair[('全体合计', '全部')]
+pair_rows.append(
+    '<tr class="total"><td class="name">全体合计</td>'
+    f'<td class="num">{d_es["n"]}</td>' + cell(d_es['r_tp']) + cell(d_es['r_net'])
+    + f'<td class="num">{d_ce["n"]}</td>' + cell(d_ce['r_tp']) + cell(d_ce['r_net'])
+    + f'<td class="num">{d_all["n"]}</td>' + cell(d_all['r_tp']) + cell(d_all['r_net']) + '</tr>'
+)
+
 doc = f'''<!DOCTYPE html>
 <html lang="zh-CN"><head><meta charset="utf-8"><title>2026信号各策略准确率（美股规则）</title>
 <style>
@@ -161,7 +187,12 @@ tr.total td.b50,tr.total td.b40,tr.total td.b30,tr.total td.b0{{filter:saturate(
 <h1>2026 年信号 · 各策略准确率（美股出场规则）</h1>
 <div class="sub">数据源 signals_2026.csv｜信号日 2026-01-02 ~ 2026-12-18｜共 {len(rows)} 条记录，其中 SELECTED 实际建仓 {len(sel)} 条｜出场参数按各策略美股规则（主流 +8% / −15% / 30日）</div>
 <div class="legend"><span class="b50">≥50% 高</span><span class="b40">40~50% 中高</span><span class="b30">30~40% 中低</span><span class="b0">&lt;30% 低</span></div>
-<h2>一、分策略 × 股票/ETF</h2>
+<h2>一、各策略：股票 vs ETF 胜率对照</h2>
+<table><thead>
+<tr><th rowspan="2">策略</th><th colspan="3" style="background:#e8f1ff">股票 ES</th><th colspan="3" style="background:#fff2e8">ETF CE</th><th colspan="3">合计</th></tr>
+<tr><th>建仓</th><th>仅+8%止盈</th><th>净胜(含30日)</th><th>建仓</th><th>仅+8%止盈</th><th>净胜(含30日)</th><th>建仓</th><th>仅+8%止盈</th><th>净胜(含30日)</th></tr>
+</thead><tbody>{''.join(pair_rows)}</tbody></table>
+<h2>二、分策略 × 股票/ETF 完整明细（含已平仓/收益/盈亏比）</h2>
 <table><thead><tr><th>策略</th><th>类别</th><th>建仓</th><th>已平</th><th>OPEN</th><th>TP</th><th>SL</th><th>EXPIRED</th><th>仅+8%止盈率</th><th>净胜率(含30日)</th><th>已平净胜率</th><th>平均收益</th><th>盈亏比PF</th></tr></thead>
 <tbody>{''.join(trs)}</tbody></table>
 <h2>二、按信号日月份</h2>
