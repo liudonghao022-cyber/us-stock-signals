@@ -5,8 +5,16 @@ import csv, gzip, os, glob, time, statistics
 ASHARE = r'E:\THS OPC\日常对话\运营功能之收费选股指标\A股'
 OUT = r'E:\THS OPC\日常对话\运营功能之收费选股指标\美股\archive\2026-12-22\_ashare_feat.csv.gz'
 START, END, HOLD, COST = '2007-01-01', '2026-12-11', 30, 0.3
-SIG_FILES = {'V3': 'output/signals_v3.csv', 'D1': 'output/MA60策略/signals_d1.csv',
-             'D2': 'output/MA60缠绕/signals_d2.csv', 'WMR': 'output/弱市反弹_信号.csv'}
+SIG_FILES = {
+    'V3': 'signals/全量信号/V3路径A.csv.gz',
+    'K7': 'signals/全量信号/V3路径A.csv.gz',   # 从 V3 中按 pattern 含「突破回踩」拆出，不重复计数
+    'K6': 'signals/全量信号/K6星线.csv.gz',
+    'D1': 'signals/全量信号/D1回踩.csv.gz',
+    'D2': 'signals/全量信号/D2缠绕.csv.gz',
+    'WMR': 'signals/全量信号/弱市反弹.csv.gz',
+    'LS': 'signals/全量信号/流动性扫荡.csv.gz',
+    'DM': 'signals/全量信号/每日精选.csv.gz',
+}
 
 t0 = time.time()
 files = {os.path.basename(f)[:-7]: f for f in glob.glob(os.path.join(ASHARE, 'data', 'bars', '*.csv.gz'))}
@@ -23,13 +31,19 @@ for i, (d, c) in enumerate(idx_bs):
 
 sig, seen = [], set()
 for tag, rel in SIG_FILES.items():
-    with open(os.path.join(ASHARE, rel), encoding='utf-8-sig', errors='ignore') as fh:
+    fp = os.path.join(ASHARE, rel)
+    opener = gzip.open if rel.endswith('.gz') else open
+    with opener(fp, 'rt', encoding='utf-8-sig', errors='ignore') as fh:
         for r in csv.DictReader(fh):
             d = r.get('date', '')
             if not (START <= d <= END): continue
+            # V3 路径A 内含 K7（pattern 含「突破回踩」），拆成独立标签，二者不重复计数
+            if tag == 'V3' and '突破回踩' in (r.get('pattern') or ''): continue
+            if tag == 'K7' and '突破回踩' not in (r.get('pattern') or ''): continue
             sym = r.get('symbol') or r.get('code') or ''
             if not sym.endswith(('.SS', '.SZ', '.BJ')):
-                sym = r.get('code', '') + ('.SS' if r.get('code', '').startswith('6') else '.SZ')
+                c = r.get('code', '')
+                sym = c + ('.SS' if c.startswith('6') else ('.BJ' if c.startswith(('8', '4', '92')) else '.SZ'))
             k = (tag, sym, d)
             if k in seen: continue
             seen.add(k)
