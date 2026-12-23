@@ -2,7 +2,7 @@
 """A股专属过滤条件 · 1:1 与 1:2 双口径回测（2007-01-01 ~ 2026-12-11）
 
 A股体质规则（与美股低开折价版完全不同）：
-  信号池：A股本地 20 年全量信号 V3 / K7 / K6 / D1 / D2 / 弱市反弹 / 流动性扫荡 / 每日精选
+  信号池：A股本地 20 年自研信号 V3（含 K7）/ K6 早晨之星 / D1 / D2 / 弱市反弹
   过滤：沪深主板 + 20日均成交额 < 0.3亿 + 信号日涨幅 ≥ 2% + 量比 ≥ 1.0
         + 次日跳空 gap ∈ [−3%, +3%] + 开盘非涨跌停
   出场：1:1 = +8%/−8%，1:2 = +8%/−16%，30 交易日，同日双触按止损
@@ -23,8 +23,8 @@ HTML = os.path.join(BASE, 'output', '策略_A股小盘放量阳线_1比1与1比2
 TP, HOLD, COST, SLOTS = 8.0, 30, 0.3, 10
 SL_11, SL_12 = -8.0, -16.0
 AMT_MAX, PCT_MIN, VR_MIN, GAP_LO, GAP_HI = 0.3, 2.0, 1.0, -3.0, 3.0
-SIG_CN = {'V3': 'V3 路径A', 'K7': 'K7 箱体回踩', 'K6': 'K6 早晨之星', 'D1': 'D1 · MA60回踩',
-          'D2': 'D2 · MA60缠绕', 'WMR': '弱市反弹', 'LS': '流动性扫荡', 'DM': '每日精选'}
+SIG_CN = {'V3': 'V3 路径A（含K7）', 'K6': 'K6 早晨之星', 'D1': 'D1 · MA60回踩',
+          'D2': 'D2 · MA60缠绕', 'WMR': '弱市反弹'}
 
 t0 = time.time()
 with gzip.open(FEAT, 'rt', encoding='utf-8') as fh:
@@ -202,7 +202,7 @@ th{{background:#f2f3f5;font-weight:600}} td.name{{text-align:left;font-weight:60
 #eq{{width:100%;height:360px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06);margin-top:12px}}
 </style></head><body><div class="wrap">
 <h1>A股专属过滤条件 · 小盘放量阳线（1:1 vs 1:2）</h1>
-<div class="sub">窗口 2007-01-01 ~ 2026-12-11（20 年）｜本地 {len(files):,} 只 A股日线 + 8 套全量信号 {len(allrows):,} 条｜扣 0.3% 双边成本｜T+1 + 涨跌停不可成交</div>
+<div class="sub">窗口 2007-01-01 ~ 2026-12-11（20 年）｜本地 {len(files):,} 只 A股日线 + 5 套自研信号 {len(allrows):,} 条｜扣 0.3% 双边成本｜T+1 + 涨跌停不可成交</div>
 <div class="tldr">
 <b>结论：A股不能照搬美股「低开折价」，改成「小盘 + 放量阳线 + 平开承接」后，信号从 714 笔增到 {S12['n']:,} 笔，1:2 胜率 {S12['win']:.2%}、单笔 {S12['mean']:+.3f}%。</b><br>
 1:1（+8%/−8%）净期望 <span class="pos">{S11['mean']:+.3f}%</span>、胜率 <span class="pos">{S11['win']:.2%}</span>、PF {S11['pf']:.3f}，10 槽累计 <span class="pos">{P11['eq']:+.1f}%</span>；
@@ -217,7 +217,7 @@ th{{background:#f2f3f5;font-weight:600}} td.name{{text-align:left;font-weight:60
 </div>
 <h2>一、A股专属过滤条件</h2>
 <div class="rule">
-1. <b>信号池</b>：本地 20 年全量信号 8 套（V3路径A / K7箱体回踩 / K6早晨之星 / D1回踩 / D2缠绕 / 弱市反弹 / 流动性扫荡 / 每日精选），按 <code>代码 + 信号日 + 策略</code> 去重；K7 从 V3 中按「突破回踩」拆出，不重复计数。<br>
+1. <b>信号池</b>：本地 20 年自研信号 5 套（V3路径A〔含 K7 箱体回踩〕/ K6早晨之星 / D1回踩 / D2缠绕 / 弱市反弹），按 <code>代码 + 信号日 + 策略</code> 去重。<br>
 2. <b>只做沪深主板</b>：±10% 涨跌停与 +8% 止盈匹配，剔创业板/科创板（±20%）与北交所。<br>
 3. <b>小盘流动性</b>：<b>20 日均成交额 &lt; 0.3 亿元</b> —— A股小盘弹性溢价，与美股「大盘流动性好」恰好相反。<br>
 4. <b>放量阳线确认</b>：信号日涨幅 <b>≥ +2%</b> 且量比 <b>≥ 1.0</b>（不接缩量阴线）。<br>
@@ -250,7 +250,7 @@ th{{background:#f2f3f5;font-weight:600}} td.name{{text-align:left;font-weight:60
 <table><thead><tr><th>双边成本</th><th>单笔净期望</th><th>胜率</th><th>PF</th></tr></thead><tbody>{cost_rows('net12')}</tbody></table>
 <div class="note"><b>样本内 / 样本外（2007–2016 / 2017–2026）：</b>1:1 <b>{statistics.mean(tr11):+.3f}% / {statistics.mean(te11):+.3f}%</b>；1:2 <b>{statistics.mean(tr12):+.3f}% / {statistics.mean(te12):+.3f}%</b>，样本外无衰减。<br>
 <b>已知风险：</b>① 20 日均成交额按本地前复权价 × 成交量估算，早期年份可能因复权因子低估成交额；② 小盘股（&lt;0.3 亿）实盘冲击成本可能高于 0.3%，故附成本敏感性（1.0% 成本下 1:2 仍有 +1.392%）；③ 股票池 5,221 只不含退市股，有幸存者偏差；④ 涨跌停封死按收盘价近似判断，涨停打开/跌停撬板有偏差；⑤ 参数在同一份数据上筛过，非滚动前推。<br>
-<b>来源与时点：</b>E:/THS OPC/日常对话/运营功能之收费选股指标/A股 本地日线 2005–2026 + 8 套全量信号；运行于 2026-12-23。
+<b>来源与时点：</b>E:/THS OPC/日常对话/运营功能之收费选股指标/A股 本地日线 2005–2026 + 5 套自研信号；运行于 2026-12-23。
 </div></div>
 <script>
 var CD = {json.dumps(chart, ensure_ascii=False)};

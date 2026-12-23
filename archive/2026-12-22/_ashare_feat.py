@@ -6,14 +6,11 @@ ASHARE = r'E:\THS OPC\日常对话\运营功能之收费选股指标\A股'
 OUT = r'E:\THS OPC\日常对话\运营功能之收费选股指标\美股\archive\2026-12-22\_ashare_feat.csv.gz'
 START, END, HOLD, COST = '2007-01-01', '2026-12-11', 30, 0.3
 SIG_FILES = {
-    'V3': 'signals/全量信号/V3路径A.csv.gz',
-    'K7': 'signals/全量信号/V3路径A.csv.gz',   # 从 V3 中按 pattern 含「突破回踩」拆出，不重复计数
+    'V3': 'signals/全量信号/V3路径A.csv.gz',   # 含 K7 箱体回踩，不单列
     'K6': 'signals/全量信号/K6星线.csv.gz',
     'D1': 'signals/全量信号/D1回踩.csv.gz',
     'D2': 'signals/全量信号/D2缠绕.csv.gz',
     'WMR': 'signals/全量信号/弱市反弹.csv.gz',
-    'LS': 'signals/全量信号/流动性扫荡.csv.gz',
-    'DM': 'signals/全量信号/每日精选.csv.gz',
 }
 
 t0 = time.time()
@@ -37,9 +34,6 @@ for tag, rel in SIG_FILES.items():
         for r in csv.DictReader(fh):
             d = r.get('date', '')
             if not (START <= d <= END): continue
-            # V3 路径A 内含 K7（pattern 含「突破回踩」），拆成独立标签，二者不重复计数
-            if tag == 'V3' and '突破回踩' in (r.get('pattern') or ''): continue
-            if tag == 'K7' and '突破回踩' not in (r.get('pattern') or ''): continue
             sym = r.get('symbol') or r.get('code') or ''
             if not sym.endswith(('.SS', '.SZ', '.BJ')):
                 c = r.get('code', '')
