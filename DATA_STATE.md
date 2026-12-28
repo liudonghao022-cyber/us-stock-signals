@@ -1,6 +1,6 @@
 # 数据状态指纹
 
-生成时间：2026-12-28 20:11:15
+生成时间：2026-12-28 21:44:17
 
 > 由 `scripts/git_snapshot.py` 自动生成，**不要手改**。
 > 代码回滚后先跑 `python scripts/git_snapshot.py --check`：

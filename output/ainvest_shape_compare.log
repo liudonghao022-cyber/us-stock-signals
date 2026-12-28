@@ -1,0 +1,117 @@
+C:\Users\Mr.Liu\.workbuddy\binaries\python\versions\3.13.12\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+C:\Users\Mr.Liu\.workbuddy\binaries\python\versions\3.13.12\Lib\site-packages\sklearn\linear_model\_logistic.py:1556: FutureWarning: 'C' was deprecated in version 1.10 and will be removed in 1.14. Use alpha instead. Note that setting the new parameter alpha=1/C gives the same results as the old C. You can avoid this warning by setting alpha and leaving C to its default.
+  warnings.warn(depr_msg, FutureWarning)
+hist n=22085 win=53.90% mean=1.10%
+test n=4169 win=54.07% mean=1.58%
+
+含筹码特征 ['chip_n_peaks', 'chip_main_share', 'chip_width70', 'chip_width90', 'chip_below', 'chip_cover90_up']
+
+=== 1. 单特征：历史胜利 vs 失败（AUC、效应量），2026 偏移 ===
+feature               AUC     方向     效应量d   2026偏移z     hist均值     test均值
+atr20_pct           0.460   win低   -0.160      0.21      2.925      3.217
+chip_main_share     0.529   win高    0.104     -0.08      0.083      0.080
+vol20               0.472   win低   -0.080      0.07      2.072      2.203
+range_pct           0.474   win低   -0.118      0.16      3.162      3.516
+chip_width70        0.478   win低   -0.078      0.12      0.186      0.202
+chip_cover90_up     0.522   win高    0.059     -0.11     -0.087     -0.098
+pos252              0.522   win高    0.048     -0.02      0.661      0.656
+chip_width90        0.478   win低   -0.084      0.10      0.288      0.309
+dist_hi60           0.521   win高    0.050     -0.14     -8.970    -10.171
+body_pct            0.482   win低   -0.081      0.06      1.298      1.402
+close_pos           0.485   win低   -0.040     -0.00      0.738      0.737
+lower_pct           0.485   win低   -0.091      0.14      1.074      1.256
+pct                 0.488   win低   -0.059      0.02      1.332      1.365
+pos60               0.509   win高    0.008     -0.12      0.537      0.506
+chip_n_peaks        0.508   win高    0.023      0.08      1.698      1.758
+gap_pct             0.507   win高    0.013     -0.05      0.036     -0.033
+ma60_slope20        0.493   win低   -0.036      0.04      1.738      1.909
+mcd_pct             0.505   win高    0.036     -0.11     -0.452     -0.612
+chip_below          0.505   win高    0.002     -0.09      0.618      0.596
+dist_ma20           0.497   win低    0.005     -0.11     -0.712     -1.211
+dist_ma200          0.503   win高   -0.000      0.06      6.970      7.826
+dist_ma60           0.503   win高   -0.003     -0.06     -0.570     -0.980
+r5                  0.497   win低    0.002     -0.08      0.024     -0.345
+ma20_slope5         0.502   win高    0.023     -0.07     -0.599     -0.729
+r20                 0.502   win高    0.014     -0.11     -1.596     -2.402
+vr5                 0.501   win高    0.003      0.04      0.985      1.001
+vr20                0.501   win高   -0.008      0.02      1.052      1.062
+upper_pct           0.501   win高   -0.009      0.15      0.618      0.711
+yang                0.501   win高    0.003      0.04      0.861      0.876
+r60                 0.500   win低   -0.017     -0.00      3.357      3.347
+
+=== 2. 历史训练 -> 时间外验证 ===
+time-split: train n=17740 valid-2025 n=4345
+
+  LR  2025 AUC=0.5062
+  [LR 2025] 分档: n=4345
+ bucket   n   win  mean  pred
+      1 869 52.24  2.42  0.44
+      2 869 51.90  0.58  0.52
+      3 869 50.29 -0.23  0.55
+      4 869 51.21 -0.13  0.58
+      5 869 54.32  0.44  0.61
+
+  HGB  2025 AUC=0.5026
+  [HGB 2025] 分档: n=4345
+ bucket   n   win  mean  pred
+      1 869 54.43  2.10  0.43
+      2 869 49.25 -0.12  0.51
+      3 869 51.32  0.52  0.54
+      4 869 51.32 -0.07  0.58
+      5 869 53.62  0.64  0.64
+
+  KNN  2025 AUC=0.5229
+  [KNN 2025] 分档: n=4345
+ bucket   n   win  mean  pred
+      1 869 49.48  1.15  0.48
+      2 869 49.83  0.47  0.53
+      3 869 50.40 -0.18  0.55
+      4 869 56.62  0.83  0.58
+      5 869 53.62  0.81  0.62
+
+=== 3. 全历史训练 -> 2026 ===
+
+  LR: 2026 AUC=0.5450  (AUC<0.5 表示反着来)
+  [LR 2026] 分档: n=4169
+ bucket   n   win  mean  pred
+      1 834 49.16  1.59  0.45
+      2 834 51.56  2.10  0.51
+      3 833 51.62  1.19  0.54
+      4 834 59.59  1.83  0.57
+      5 834 58.39  1.20  0.60
+    top20%: n=834 win=58.39% mean=1.20%
+    bottom20%: n=834 win=49.16% mean=1.59%
+
+  HGB: 2026 AUC=0.5259  (AUC<0.5 表示反着来)
+  [HGB 2026] 分档: n=4169
+ bucket   n   win  mean  pred
+      1 834 52.52  1.93  0.44
+      2 834 51.68  1.60  0.51
+      3 833 53.90  1.48  0.54
+      4 834 53.72  1.26  0.57
+      5 834 58.51  1.64  0.62
+    top20%: n=835 win=58.44% mean=1.63%
+    bottom20%: n=834 win=52.52% mean=1.93%
+
+  KNN: 2026 AUC=0.5286  (AUC<0.5 表示反着来)
+  [KNN 2026] 分档: n=4169
+ bucket   n   win  mean  pred
+      1 834 50.72  1.63  0.48
+      2 834 51.80  1.31  0.52
+      3 833 54.38  1.49  0.55
+      4 834 56.12  1.58  0.57
+      5 834 57.31  1.90  0.61
+    top20%: n=834 win=57.31% mean=1.90%
+    bottom20%: n=834 win=50.72% mean=1.63%
+
+  三模型平均名次(ensemble): 2026 AUC=0.5383
+  [ensemble 2026] 分档: n=4169
+ bucket   n   win  mean    pred
+      1 834 50.24  1.72  644.73
+      2 834 52.52  2.11 1451.94
+      3 833 51.74  0.91 2092.08
+      4 834 57.19  1.75 2725.18
+      5 834 58.63  1.43 3511.09
+
+saved output/ainvest_es_shape_2026_scored.csv
