@@ -49,3 +49,6 @@ scripts/_*.py
 # Python
 __pycache__/
 *.pyc
+
+# 会话临时产物
+*.miora
