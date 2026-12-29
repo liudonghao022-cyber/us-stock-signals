@@ -34,8 +34,9 @@ import urllib.request
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BARS = os.path.join(BASE, "data", "bars")
-BACKUP = os.path.join(BASE, "archive", "2026-12-12", "bars_backup_sina")
-REPORT = os.path.join(BASE, "archive", "2026-12-12", "sina_append_report.json")
+DAY = time.strftime("%Y-%m-%d")
+BACKUP = os.path.join(BASE, "archive", DAY, "bars_backup_sina")
+REPORT = os.path.join(BASE, "archive", DAY, "sina_append_report.json")
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
