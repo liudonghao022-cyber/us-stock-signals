@@ -71,6 +71,11 @@
   tbody tr{cursor:pointer}
   tbody tr:hover{background:#f5f8ff}
   tbody tr.sel{background:#e8f0fe}
+  /* 形态匹配预测列（追加在表格最右，不动既有列序） */
+  #tbl th.spcol{background:#f5f0ff;color:#5b21b6}
+  #tbl td.spcol{background:#fcfbff;font-variant-numeric:tabular-nums}
+  .spnote{font-size:11px;line-height:1.6;color:#8a6d3b;background:#fffbeb;
+          border:1px solid #fde68a;border-radius:5px;padding:5px 7px;margin-top:6px}
   .up{color:var(--up)} .down{color:var(--down)} .na{color:#c0c5cf}
   .pat{color:#4b5563;font-size:12px}
   .hold{color:#9ca3af;font-size:11px;margin-left:3px}
@@ -238,6 +243,9 @@
   <div class="f"><label>触发形态（任一命中）</label>
     <div class="chips" id="pats"></div></div>
   <div class="f"><label>总分 ≥</label><input type="number" id="smin" value="0" min="0" max="100" style="width:74px"></div>
+  <div class="f"><label>形态匹配预测</label>
+    <label style="display:flex;align-items:center;gap:6px;font-size:13px;color:#374151;height:31px;white-space:nowrap">
+      <input type="checkbox" id="sponly" style="width:auto"> <span>只看有形态预测（同票同日 AInvest 接口信号）</span></label></div>
   <div class="f"><label>收益筛选（持有期）</label>
     <div style="display:flex;gap:6px;align-items:center">
       <select id="hsel"><option value="r0">0日</option><option value="r1">1日</option><option value="r2">2日</option><option value="r3">3日</option><option value="r4">4日</option><option value="r5">5日</option><option value="r6">6日</option><option value="r7">7日</option><option value="r8">8日</option><option value="r9">9日</option><option value="r10">10日</option><option value="r11">11日</option><option value="r12">12日</option><option value="r13">13日</option><option value="r14">14日</option><option value="r15">15日</option><option value="r16">16日</option><option value="r17">17日</option><option value="r18">18日</option><option value="r19">19日</option><option value="r20">20日</option><option value="r21">21日</option><option value="r22">22日</option><option value="r23">23日</option><option value="r24">24日</option><option value="r25">25日</option><option value="r26">26日</option><option value="r27">27日</option><option value="r28">28日</option><option value="r29">29日</option><option value="r30" selected>30日</option></select>
@@ -327,6 +335,9 @@
         <th data-k="exw">清仓</th>
         <th data-k="s">总分</th>
         <th class="l" data-k="p">触发形态</th>
+        <th class="spcol" data-k="spw" title="形态上涨概率：信号日（代码+日期）在 AInvest 8 策略历史池里最像的 200 条信号的 30 日上涨比例。回测 AUC 0.480（无排序能力），仅供参考；只有与接口信号同票同日的本地信号才有值">形态概率%</th>
+        <th class="spcol" data-k="spev" title="形态预期涨跌 EV：相似度平方加权邻居的 30 日平均收益。回测 Spearman −0.016（无排序能力），仅供参考">形态EV%</th>
+        <th class="spcol" data-k="spend" title="30 日路径终点中位（历史相似形态 30 日后收盘收益中位），仅 2026 年有校验">30日终点%</th>
       </tr></thead>
       <tbody id="tb"></tbody>
     </table></div>
@@ -456,6 +467,7 @@
     <dt>总收益率</dt><dd><code>(清仓收益 + 持仓收益) ÷ 投入金额</code>：单笔口径，已清仓时与「清仓收益率」相同、未清仓时与「持仓收益率」相同，只看这一笔的金额，别当组合收益</dd>
     <dt>总分</dt><dd>趋势 35 + 动能 30 + 形态 25 + 量能 10，满分 100（只展示 ≥60 分的）</dd>
     <dt>触发形态</dt><dd>当天命中的 K 线形态：大阳线 / 看涨吞没 / 红三兵 / 一阳穿多线 / 突破回踩，多个同时命中用 / 连接。精确公式见 <a href="条件说明.html">选股条件总表</a></dd>
+    <dt>形态概率% / 形态EV% / 30日终点%</dt><dd>历史相似形态预测（与 <a href="5y.html">5 年接口信号看板</a> 同一份数据）：信号日前 25 根复权收盘对数收益路径做相关性，匹配<b>严格早于信号日</b>的历史 top200 条信号。概率＝邻居 30 日上涨比例，EV＝邻居 30 日平均收益，30日终点＝路径终点中位（仅 2026）。只有与 AInvest 接口信号<b>同票同日</b>的本地信号才有值（D1/V3/K6 约 49%~86%，每日精选 &lt;1%），其余显示「—」。<b>验证：概率 AUC 0.480、EV Spearman −0.016，无排序能力，只作参考</b></dd>
   </dl>
   <div class="fml">
     <b>统计栏口径</b><br>
@@ -481,6 +493,7 @@
 </section>
 
 <script src="data/build_info.js?v=20261229142157"></script>
+<script src="data/shape_pred.js?v=20261229"></script>
 <script src="data/signals.js?v=20261229142157"></script>
 <script src="data/signals_k6.js?v=20261229142157"></script>
 <script src="data/pathstats.js?v=20261229142157"></script>
@@ -540,6 +553,11 @@ const fmtMoney2 = v => v.toLocaleString("en-US", {minimumFractionDigits: 2, maxi
 const fmtAmt = v => (v===null||v===undefined) ? '<span class="na">—</span>'
   : `<span class="${v>0?'up':(v<0?'down':'')}">${v>0?'+':''}${fmtMoney2(v)}</span>`;
 const fmtNum = (v,d=2) => (v===null||v===undefined) ? '—' : v.toFixed(d);
+/* 形态匹配预测（与 5y 看板共用 dashboard/data/shape_pred.js）：
+   键 = 代码|信号日；预测只依赖信号日前的 25 根 K 线路径 + 严格历史池，与策略无关。
+   值：[概率%, 成功涨幅%, 失败跌幅%, EV%, 相似度%, 历史池条数, 终点%, 最高%, 最大跌幅%, 最高P75, 最大跌幅P25] */
+const SPD = (window.__SHAPE_PRED && window.__SHAPE_PRED.k) || {};
+const spOf = (c, d) => SPD[c + "|" + d] || null;
 
 /* ================= 筛选与表格 ================= */
 function buildChips(){
@@ -556,9 +574,11 @@ buildChips();
   $(id).addEventListener("input", () => { PAGE=1; render(); });
   $(id).addEventListener("change", () => { PAGE=1; render(); });
 });
+$("sponly").addEventListener("change", () => { PAGE=1; render(); });
 $("reset").onclick = () => {
   $("kw").value=""; $("d1").value=""; $("d2").value=""; $("smin").value=0;
   $("rmin").value=""; $("rmax").value=""; $("cap").value=1; $("hsel").value="r30"; $("stop15").checked=true;
+  $("sponly").checked=false;
   document.querySelectorAll(".chip").forEach(c=>c.classList.remove("on"));
   PAGE=1; render();
 };
@@ -575,13 +595,13 @@ $("exp").onclick = () => {
   const h=$("hsel").value;
   const head=["代码","名称","信号日","建仓日","信号日收盘","建仓价","买入股数","投入金额","每股收益",
               "0日%","1日%","2日%","3日%","4日%","5日%","6日%","7日%","8日%","9日%","10日%","11日%","12日%","13日%","14日%","15日%","16日%","17日%","18日%","19日%","20日%","21日%","22日%","23日%","24日%","25日%","26日%","27日%","28日%","29日%","30日%",
-              "清仓收益("+(STOP_ON()?"清仓标准":HZ[h])+")","清仓收益率%(毛)","净收益率%(扣"+curFee().toFixed(1)+"%成本)","持仓收益(未清仓)","持仓收益率%","总收益率%","退出方式","退出日","已持有交易日","总分","触发形态"];
+              "清仓收益("+(STOP_ON()?"清仓标准":HZ[h])+")","清仓收益率%(毛)","净收益率%(扣"+curFee().toFixed(1)+"%成本)","持仓收益(未清仓)","持仓收益率%","总收益率%","退出方式","退出日","已持有交易日","总分","触发形态","形态概率%","形态EV%","30日终点%"];
   const lines=[head.join(",")];
   ROWS.forEach(r=>lines.push([r.c,`"${r.n||""}"`,r.d,r.e,r.cl,r.en,r.sh,r.inv,r.ps,
     r.r0,r.r1,r.r2,r.r3,r.r4,r.r5,r.r6,r.r7,r.r8,r.r9,r.r10,r.r11,r.r12,r.r13,r.r14,r.r15,r.r16,r.r17,r.r18,r.r19,r.r20,r.r21,r.r22,r.r23,r.r24,r.r25,r.r26,r.r27,r.r28,r.r29,r.r30,
     r.amt===null?"":r.amt.toFixed(2),r.amtR===null?"":r.amtR,r.namtR===null?"":r.namtR,
     r.flt===null?"":r.flt.toFixed(2),r.fltR===null?"":r.fltR,r.totR===null?"":r.totR,r.exw||"",r.exd==null?"":r.exd,
-    r.amt===null?r.hd:(r.exd==null?"":r.exd),r.s,`"${r.tp}"`].join(",")));
+    r.amt===null?r.hd:(r.exd==null?"":r.exd),r.s,`"${r.tp}"`,r.spw??"",r.spev??"",r.spend??""].join(",")));
   const blob=new Blob(["\ufeff"+lines.join("\n")],{type:"text/csv;charset=utf-8"});
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download="v3_signals_filtered.csv"; a.click(); URL.revokeObjectURL(a.href);
@@ -630,6 +650,11 @@ function netOf(gross){ return (gross===null||gross===undefined) ? null : gross -
 function decorate(h,qty){
   const stop = STOP_ON();
   ROWS.forEach(r=>{
+    const sp = spOf(r.c, r.d);
+    r.sp = sp;
+    r.spw = sp ? sp[0] : null;
+    r.spev = sp ? sp[3] : null;
+    r.spend = sp ? sp[6] : null;
     const en = +r.en || 0;
     r.sh = qty;
     r.inv = +(en * qty).toFixed(2);
@@ -666,8 +691,10 @@ function applyFilters(){
   const rmin=$("rmin").value===""?null:+$("rmin").value;
   const rmax=$("rmax").value===""?null:+$("rmax").value;
   const pats=[...document.querySelectorAll(".chip.on")].map(c=>c.dataset.p);
+  const sponly = $("sponly") && $("sponly").checked;
   ROWS = RAW.filter(r=>{
     if (kw && !(r.c.toUpperCase().includes(kw) || (r.n||"").toUpperCase().includes(kw))) return false;
+    if (sponly && !spOf(r.c, r.d)) return false;
     if (d1 && r.d<d1) return false;
     if (d2 && r.d>d2) return false;
     if (r.s<smin) return false;
@@ -933,7 +960,10 @@ function render(){
       <td>${r.exw ? (r.exw === "持有中" ? `<span class="muted12">持有中</span>`
         : `<b class="${r.ex>0?"up":(r.ex<0?"down":"")}">第${r.exd}日 · ${r.ex>0?"赚":(r.ex<0?"亏":"平")}</b>`
           + `${r.exdt?`<br><span class="muted12">${r.exdt}</span>`:""}`) : "—"}</td>
-      <td>${r.s == null ? "—" : r.s}</td><td class="l pat">${r.tp}</td></tr>`;
+      <td>${r.s == null ? "—" : r.s}</td><td class="l pat">${r.tp}</td>
+      <td class="spcol" title="${r.sp ? `历史池 ${r.sp[5]} 条 · 相似度 ${r.sp[4]}%${r.sp[8] != null ? ` · 最高涨幅中位 ${r.sp[7]}% / 最大跌幅中位 ${r.sp[8]}%` : ""}` : "该信号无形态预测（预测覆盖 2026-11-04 前的 AInvest 接口 ES 信号）"}">${r.spw==null?'<span class="na">—</span>':r.spw.toFixed(1)}</td>
+      <td class="spcol">${r.spev==null?'<span class="na">—</span>':fmtPct(r.spev)}</td>
+      <td class="spcol">${r.spend==null?'<span class="na">—</span>':fmtPct(r.spend)}</td></tr>`;
   }).join("") || `<tr><td colspan="20" class="empty">没有符合条件的信号</td></tr>`;
   $("pinfo").textContent=`共 ${ROWS.length.toLocaleString()} 条 · 第 ${PAGE}/${pages} 页`;
   document.querySelectorAll("#tb tr[data-c]").forEach(tr=>{
@@ -1671,7 +1701,35 @@ function renderInfo(){
       <span class="tag">建仓 ${rec.e} @ ${rec.en ?? "—"}</span>${rec.s == null ? "" : `<span class="tag">总分 ${rec.s}</span>`}</div>
     ${target ? sigSec("target", "① 目标盈利价 / 目标亏损价", "建仓价定价", target) : ""}
     ${sigSec("cond", "② 触发条件", "限号规则核对", condHtml(rec))}
-    ${result ? sigSec("result", "③ 交易结果", "出场 / 收益", result) : ""}`;
+    ${result ? sigSec("result", "③ 交易结果", "出场 / 收益", result) : ""}
+    ${sigSec("shape", "④ 形态匹配预测", "历史相似形态", shapeBody(rec))}`;
+}
+
+/* 主看板详情抽屉里的形态匹配预测区块：数据来自 dashboard/data/shape_pred.js（同 5y 看板） */
+function shapeBody(rec){
+  const sp = rec.sp || spOf(rec.c, rec.d);
+  const at = (k, v) => `<span>${k} <b>${v}</b></span>`;
+  if (!sp) return `<div class="hint" style="padding:4px 0;font-size:12px">该信号没有形态预测。<br>
+    形态预测只覆盖 <b>AInvest 接口 ES 信号</b>（2022-01-03 ~ 2026-11-04，21,292 条 / 占接口 ES SELECTED 78.5%），
+    按「同票同日」挂到本页：D1 / V3 / K6 命中率 49%~86%，D2 约 23%，<b>每日精选几乎对不上（不到 1%）</b>；2021 年与 2026-11-05 之后也没有。</div>`;
+  const pct = v => v == null ? "—" : `<span class="${v > 0 ? "up" : (v < 0 ? "down" : "")}">${v > 0 ? "+" : ""}${Number(v).toFixed(2)}%</span>`;
+  const pct1 = v => v == null ? "—" : `<span class="${v > 0 ? "up" : (v < 0 ? "down" : "")}">${v > 0 ? "+" : ""}${Number(v).toFixed(1)}%</span>`;
+  const path = sp[6] == null
+    ? `<div style="font-size:11.5px;color:#9aa3b2;margin-top:4px">30 日路径分位只算了 2026 年信号，这条没有。</div>`
+    : `<div style="font-size:11.5px;color:#6b7280;margin:6px 0 2px">30 日路径分位（历史相似形态）</div>
+       <div class="grid" style="grid-template-columns:repeat(2,1fr)">
+         ${at("终点中位", pct1(sp[6]))}${at("最高涨幅中位", pct1(sp[7]))}
+         ${at("最大跌幅中位", pct1(sp[8]))}${at("最高涨幅 P75", pct1(sp[9]))}
+         ${at("最大跌幅 P25", pct1(sp[10]))}${at("波动区间", `P25 ${pct1(sp[10])} ~ P75 ${pct1(sp[9])}`)}
+       </div>`;
+  return `<div class="grid" style="grid-template-columns:repeat(2,1fr)">
+      ${at("上涨概率", sp[0].toFixed(1) + "%")}${at("预期涨跌 EV", pct(sp[3]))}
+      ${at("成功时平均涨幅", pct(sp[1]))}${at("失败时平均跌幅", pct(sp[2]))}
+      ${at("平均相似度", sp[4].toFixed(1) + "%")}${at("当时历史池", sp[5].toLocaleString() + " 条")}
+    </div>
+    ${path}
+    <div class="spnote">口径：信号日前 25 根复权收盘对数收益路径 → z-score → Pearson 相似度；取<b>严格早于信号日</b>的历史池 top200，相似度平方加权（与策略无关，同票同日同一值）。<br>
+    2022–2026 对账：上涨概率 AUC 0.480、EV Spearman −0.016（<b>两者均无排序能力</b>）；成功涨幅 0.118 仅弱排序；路径终点方向命中 51.5%，最高涨幅低估约 4pp、最大跌幅低估约 2.4pp。<b>只作区间参考，别当胜率下单。</b>完整规则见项目根 <code>形态匹配预测规则.md</code>。</div>`;
 }
 
 /* ── 触发条件复核：把回测时落库的条件快照渲染成核对表（2026-12-05） ── */

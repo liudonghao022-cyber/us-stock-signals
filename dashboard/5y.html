@@ -228,6 +228,21 @@
 #cinfo .sec{font-size:12px;font-weight:700;color:#92400e;margin:10px 0 4px;border-top:1px dashed #f3d9a0;padding-top:8px}
 #loading{display:none;margin:8px 20px;padding:8px 12px;background:#e8f0fe;border:1px solid #b7cdfb;border-radius:6px;color:#1d4ed8;font-size:12.5px}
 #cclose.on{background:#2563eb;color:#fff;border-color:#2563eb}
+/* ===== 形态匹配预测列（AInvest 8 策略历史相似形态） ===== */
+#tbl th.spcol{background:#f5f0ff;color:#5b21b6}
+#tbl td.spcol{background:#fcfbff}
+#tbl th.spcol:hover{color:#7c3aed}
+#tbl td.spcol.spnone{color:#c0c5cf}
+#cinfo .spnote{font-size:11px;line-height:1.6;color:#8a6d3b;background:#fffbeb;
+               border:1px solid #fde68a;border-radius:5px;padding:5px 7px;margin-top:6px}
+.sphelp{background:#fff;border:1px solid var(--line);border-radius:10px;margin:0 20px 30px;padding:10px 16px}
+.sphelp summary{cursor:pointer;font-weight:600;font-size:13px;color:#5b21b6}
+.sphelp .spbody{font-size:12.5px;color:#4b5563;line-height:1.85;margin-top:8px}
+.sphelp .spbody b{color:#374151}
+.sphelp .spbody table{border-collapse:collapse;font-size:12px;margin:6px 0}
+.sphelp .spbody th,.sphelp .spbody td{border:1px solid #e5e7eb;padding:3px 8px;text-align:right}
+.sphelp .spbody th:first-child,.sphelp .spbody td:first-child{text-align:left}
+.sphelp .spbody th{background:#fafbfd;color:#4b5563}
 </style>
 </head>
 <body>
@@ -237,6 +252,7 @@
   </h1>
   <div id="updInfoBar" style="font-size:12.5px;color:#6b7280;margin-top:4px">
     数据源：接口 5 年明细（76,611 条，SELECTED 50,137 条）｜次日开盘价入场｜K 线为未复权原始价，与回放口径一致
+    ｜<b style="color:#5b21b6">形态匹配预测 21,292 条</b>（2022-01-03 ~ 2026-11-04，覆盖 ES SELECTED 78.5%；2026 年含 30 日路径分位，其余年份概率/EV）
     ｜本地打开：<code>python dashboard/serve.py --port 8791</code> → <code>http://127.0.0.1:8791/5y.html</code>
   </div>
 </header>
@@ -264,6 +280,15 @@
     <select id="fexit" style="min-width:110px"><option value="">全部</option><option value="TP">止盈 TP</option><option value="SL">止损 SL</option><option value="EXP">到期 EXP</option></select></div>
   <div class="f"><label>收益率区间 %</label>
     <div style="display:flex;gap:5px;align-items:center"><input type="number" id="rmin" placeholder="下限" style="width:76px"><input type="number" id="rmax" placeholder="上限" style="width:76px"></div></div>
+  <div class="f"><label>形态匹配预测（AInvest 8 策略历史相似形态）</label>
+    <select id="fsp" style="min-width:200px">
+      <option value="">全部</option>
+      <option value="has">有形态预测</option>
+      <option value="no">无形态预测</option>
+      <option value="win55">上涨概率 ≥ 55%</option>
+      <option value="evpos">预期涨跌 EV &gt; 0</option>
+      <option value="path">有 30 日路径分位（2026 年）</option>
+    </select></div>
   <div class="f"><label>&nbsp;</label>
     <div style="display:flex;gap:7px">
       <button class="primary" id="reset">重置</button>
@@ -292,6 +317,11 @@
       <th data-k="ret">收益率%</th>
       <th data-k="r1">1:1收益%</th>
       <th data-k="r2">1:2收益%</th>
+      <th class="spcol" data-k="spw" title="形态上涨概率：历史最像的 200 条信号里 30 日上涨的比例。回测 2022–2026 AUC 0.480（无排序能力），仅供参考">形态概率%</th>
+      <th class="spcol" data-k="spev" title="形态预期涨跌 EV：相似度平方加权邻居的 30 日平均收益。回测 Spearman −0.016（无排序能力），仅供参考">形态EV%</th>
+      <th class="spcol" data-k="spend" title="30 日路径终点中位（历史相似形态的 30 日后收盘收益中位）。仅 2026 年有校验，方向命中 51.5%">30日终点%</th>
+      <th class="spcol" data-k="sphi" title="30 日路径最高涨幅中位（30 日内最高价相对入场）。系统性低估约 4pp">最高涨幅%</th>
+      <th class="spcol" data-k="spdd" title="30 日路径最大跌幅中位（30 日内最低价相对入场）。系统性低估约 2.4pp">最大跌幅%</th>
       <th data-k="sco">评分</th>
       <th class="l" data-k="src">来源</th>
       <th class="l" data-k="ms">市场</th>
@@ -334,7 +364,32 @@
   </aside>
 </main>
 
+<details class="sphelp">
+  <summary>形态匹配预测列怎么看（口径 · 覆盖 · 验证结果）—— 点开</summary>
+  <div class="spbody">
+    <b>在算什么</b>：对每条信号，取信号日前 25 根<b>复权</b>收盘价算累计对数收益路径 → z-score 标准化 → 与「日期<b>严格早于</b>信号日」的全部历史信号逐条算 Pearson 相关当相似度 → 取最像的 <b>top200</b>，按相似度平方加权：
+    <b>形态概率%</b>＝邻居里 30 个交易日上涨的比例；<b>形态EV%</b>＝邻居 30 日平均收益（灰度加权）；详情里还有成功时平均涨幅 / 失败时平均跌幅 / 平均相似度 / 当时历史池条数。<br>
+    <b>30 日路径分位（仅 2026）</b>：同一批邻居未来 30 个交易日的走势分布 → <b>30日终点%</b>（终点收益中位）、<b>最高涨幅%</b>（最高价相对入场中位）、<b>最大跌幅%</b>（最低价相对入场中位）；详情另给最高涨幅 P75 / 最大跌幅 P25。
+    预测只依赖「代码 + 信号日」（匹配池是同日全策略混在一起），与策略无关。<br>
+    <b>哪些信号有</b>：2022-01-03 ~ 2026-11-04 的 AInvest ES 信号，共 21,292 条 / <b>覆盖 ES SELECTED 78.5%</b>（2022–2025 每年 ~99%，2026 覆盖 88.3%）；2021 年历史池不足 500 条、2026-11-05 之后尚未计算、CE 不覆盖 → 显示「—」。
+    <div style="margin-top:6px">验证结果（2022–2026 逐条对账，完整口径见项目根 <code>形态匹配预测规则.md</code>）：</div>
+    <table>
+      <thead><tr><th>指标</th><th>验证数值</th><th>能不能用</th></tr></thead>
+      <tbody>
+        <tr><td>上涨概率 排序（AUC）</td><td>0.480（五年 Q1→Q5 全倒挂：预测 47.4→60.1，实际 55.8→50.7）</td><td>不能用</td></tr>
+        <tr><td>预期涨跌 EV 排序（Spearman）</td><td>−0.016</td><td>不能用</td></tr>
+        <tr><td>成功涨幅 排序（Spearman）</td><td>0.118</td><td>只有弱排序</td></tr>
+        <tr><td>30 日路径终点 方向命中</td><td>51.5%（MAE 10.40pp）</td><td>区间可参考</td></tr>
+        <tr><td>最高涨幅 中位偏差</td><td>低估约 4.07pp（MAE 8.03pp）</td><td>系统性偏保守</td></tr>
+        <tr><td>最大跌幅 中位偏差</td><td>低估约 2.40pp（MAE 6.10pp）</td><td>系统性偏保守</td></tr>
+      </tbody>
+    </table>
+    <b>结论</b>：形态概率 / EV <b>不能当胜率或买卖依据</b>；30 日路径区间可当参考（且偏保守：最高涨幅、最大跌幅都容易被低估）。表头可按形态概率 / EV / 终点 / 最高 / 最大跌幅点一下排序，左上筛选可选「有形态预测 / 概率≥55% / EV>0 / 有路径」。
+  </div>
+</details>
+
 <script src="data/signals_5y.js"></script>
+<script src="data/shape_pred.js?v=20261229"></script>
 <script>
 const VIEW = {dx:0, fs:0, code:null, bars:[], marks:[], ma5:[], ma10:[], ma20:[], ma60:[], vma5:[],
               dif:[], dea:[], macd:[], i0:0, span:180, active:0, hover:-1, fitBox:false,
@@ -1038,16 +1093,26 @@ let CURROW = new Map();
 const P5 = (__SIGNALS_5Y || {n: [], st: [], ex: [], stat: [], src: [], ms: [], r: []});
 const dstr = v => v ? String(v).slice(0, 4) + '-' + String(v).slice(4, 6) + '-' + String(v).slice(6, 8) : '';
 const nz = v => (v === '' || v === null || v === undefined) ? null : v;
-const RAW = P5.r.map(a => ({
-  c: a[0], n: P5.n[a[1]], y: a[2] ? 'CE' : 'ES', st: P5.st[a[3]],
-  d: dstr(a[4]), e: dstr(a[5]), cl: nz(a[6]), en: nz(a[7]),
-  tp: nz(a[8]), sl: nz(a[9]), mh: a[10] === '' ? null : a[10], ex: P5.ex[a[11]],
-  ret: nz(a[12]), hd: a[13] === '' ? null : a[13],
-  src: P5.src[a[14]], ms: P5.ms[a[15]], sco: nz(a[16]), stat: P5.stat[a[17]],
-  e1: P5.ex[a[18]], r1: nz(a[19]), x1: dstr(a[20]), h1: a[21] === '' ? null : a[21],
-  e2: P5.ex[a[22]], r2: nz(a[23]), x2: dstr(a[24]), h2: a[25] === '' ? null : a[25],
-  x: dstr(a[26]), pos: ''
-}));
+const SPD = (window.__SHAPE_PRED && window.__SHAPE_PRED.k) || {};
+const SPM = (window.__SHAPE_PRED && window.__SHAPE_PRED.meta) || {};
+const RAW = P5.r.map(a => {
+  const c = a[0], d = dstr(a[4]);
+  /* 形态匹配预测：键 = 代码|信号日（预测只依赖信号日前的 25 根 K 线路径 + 严格历史池，与策略无关） */
+  const sp = SPD[c + '|' + d] || null;
+  return {
+    c, n: P5.n[a[1]], y: a[2] ? 'CE' : 'ES', st: P5.st[a[3]],
+    d, e: dstr(a[5]), cl: nz(a[6]), en: nz(a[7]),
+    tp: nz(a[8]), sl: nz(a[9]), mh: a[10] === '' ? null : a[10], ex: P5.ex[a[11]],
+    ret: nz(a[12]), hd: a[13] === '' ? null : a[13],
+    src: P5.src[a[14]], ms: P5.ms[a[15]], sco: nz(a[16]), stat: P5.stat[a[17]],
+    e1: P5.ex[a[18]], r1: nz(a[19]), x1: dstr(a[20]), h1: a[21] === '' ? null : a[21],
+    e2: P5.ex[a[22]], r2: nz(a[23]), x2: dstr(a[24]), h2: a[25] === '' ? null : a[25],
+    x: dstr(a[26]), pos: '',
+    sp,
+    spw: sp ? sp[0] : null, spev: sp ? sp[3] : null,
+    spend: sp ? sp[6] : null, sphi: sp ? sp[7] : null, spdd: sp ? sp[8] : null
+  };
+});
 const STRATS = P5.st;
 const EX_CN = {TP: "止盈", SL: "止损", EXP: "到期", OPEN: "未平",
                TAKE_PROFIT: "止盈", STOP_LOSS: "止损", EXPIRED: "到期"};
@@ -1070,6 +1135,7 @@ function applyFilters() {
   const stg = $("fstrat").value, cls = $("fcls").value, stat = $("fstat").value;
   const yr = $("fyear").value, d1 = $("d1").value, d2 = $("d2").value;
   const exf = $("fexit").value, mode = MODE();
+  const spf = $("fsp").value;
   const rmin = $("rmin").value === '' ? null : +$("rmin").value;
   const rmax = $("rmax").value === '' ? null : +$("rmax").value;
   ROWS = RAW.filter(r => {
@@ -1080,6 +1146,11 @@ function applyFilters() {
     if (yr && r.d.slice(0, 4) !== yr) return false;
     if (d1 && r.d < d1) return false;
     if (d2 && r.d > d2) return false;
+    if (spf === 'has' && !r.sp) return false;
+    if (spf === 'no' && r.sp) return false;
+    if (spf === 'win55' && (!r.sp || r.sp[0] < 55)) return false;
+    if (spf === 'evpos' && (!r.sp || r.sp[3] <= 0)) return false;
+    if (spf === 'path' && (!r.sp || r.sp[6] == null)) return false;
     const c = cur(r, mode);
     if (exf && c.ex !== exf && !(exf === 'TP' && c.ex === 'TAKE_PROFIT')
         && !(exf === 'SL' && c.ex === 'STOP_LOSS')) return false;
@@ -1102,8 +1173,10 @@ function applyFilters() {
 function renderStats() {
   const mode = MODE();
   let n = ROWS.length, cl = 0, tp = 0, net = 0, gp = 0, gl = 0, sum = 0, es = 0, ce = 0;
+  let cov = 0, evSum = 0, evN = 0;
   for (const r of ROWS) {
     if (r.y === 'ES') es++; else if (r.y === 'CE') ce++;
+    if (r.sp) { cov++; if (r.sp[3] != null) { evSum += r.sp[3]; evN++; } }
     const c = cur(r, mode);
     if (c.ret === null || c.ret === undefined) continue;
     cl++; sum += c.ret;
@@ -1118,6 +1191,7 @@ function renderStats() {
     <div><span class="k">已平净胜</span><b>${cl ? f(net / cl * 100) : '—'}</b><span class="muted12">已平 ${cl.toLocaleString()}</span></div>
     <div><span class="k">平均收益</span><b class="${sum / (cl || 1) > 0 ? 'up' : 'down'}">${cl ? f(sum / cl) : '—'}</b></div>
     <div><span class="k">盈亏比 PF</span><b>${gl ? (gp / gl).toFixed(3) : '—'}</b></div>
+    <div><span class="k">形态预测覆盖</span><b>${cov.toLocaleString()}</b><span class="muted12">${n ? (cov / n * 100).toFixed(1) + '%' : '—'} · 平均形态EV ${evN ? (evSum / evN >= 0 ? '+' : '') + (evSum / evN).toFixed(2) + '%' : '—'}</span></div>
     <div><span class="k">当前口径</span><b style="font-size:13px">${mode === 'official' ? '官方自带参数' : mode}</b><span class="muted12">${mode === 'official' ? '各策略原档' : '+8% 止盈 / 30 交易日'}</span></div>`;
 }
 
@@ -1154,12 +1228,17 @@ function render() {
       ${td('ret', fmtPct(c.ret), 'mono')}
       ${td('r1', fmtPct(r.r1), 'mono')}
       ${td('r2', fmtPct(r.r2), 'mono')}
+      ${td('spw', r.spw == null ? '<span class="na">—</span>' : fmtNum(r.spw, 1), 'mono spcol')}
+      ${td('spev', r.spev == null ? '<span class="na">—</span>' : fmtPct(r.spev), 'mono spcol')}
+      ${td('spend', r.spend == null ? '<span class="na">—</span>' : fmtPct(r.spend), 'mono spcol')}
+      ${td('sphi', r.sphi == null ? '<span class="na">—</span>' : fmtPct(r.sphi), 'mono spcol')}
+      ${td('spdd', r.spdd == null ? '<span class="na">—</span>' : fmtPct(r.spdd), 'mono spcol')}
       ${td('sco', fmtNum(r.sco, 3), 'mono')}
       ${td('src', esc(r.src), 'l')}
       ${td('ms', esc(r.ms), 'l')}
     </tr>`;
   }).join('');
-  $("tb").innerHTML = rowsHtml || '<tr><td colspan="18" class="empty hint">没有符合条件的信号</td></tr>';
+  $("tb").innerHTML = rowsHtml || '<tr><td colspan="23" class="empty hint">没有符合条件的信号</td></tr>';
   $("tb").querySelectorAll('tr[data-c]').forEach(tr => {
     tr.onclick = () => {
       const r = ROWS.find(x => x.c === tr.dataset.c && x.d === tr.dataset.d);
@@ -1263,6 +1342,23 @@ function renderInfo() {
   const kv = (k, v) => `<div>${k} <b>${v}</b></div>`;
   const line = (tag, cc) => `<div style="margin:4px 0"><span class="badge" style="background:#fff;border:1px solid #f3d9a0;color:#92400e">${tag}</span>
     ${exName(cc.ex)} · 收益 ${fmtPct(cc.ret)} · ${cc.tp != null ? '+' + fmtNum(cc.tp, 1) + '% / ' + fmtNum(cc.sl, 1) + '%' : '—'} · ${cc.hd != null ? cc.hd + '日' : ''} · ${cc.x || '—'}</div>`;
+  const sp = r.sp;
+  const spHtml = sp ? `
+    <div class="kv">
+      ${kv('上涨概率', fmtNum(sp[0], 1) + '%')}${kv('预期涨跌 EV', fmtPct(sp[3]))}
+      ${kv('成功时平均涨幅', fmtPct(sp[1]))}${kv('失败时平均跌幅', fmtPct(sp[2]))}
+      ${kv('当时历史池', sp[5].toLocaleString() + ' 条')}${kv('平均相似度', fmtNum(sp[4], 1) + '%')}
+    </div>
+    ${sp[6] == null
+      ? '<div class="hint" style="padding:2px 0">30 日路径分位：只算了 2026 年的信号，2022–2025 年没有。</div>'
+      : `<div class="kv">
+          ${kv('30日终点(中位)', fmtPct(sp[6]))}${kv('最高涨幅(中位)', fmtPct(sp[7]))}
+          ${kv('最大跌幅(中位)', fmtPct(sp[8]))}${kv('最高涨幅 P75', fmtPct(sp[9]))}
+          ${kv('最大跌幅 P25', fmtPct(sp[10]))}
+        </div>`}
+    <div class="spnote">口径：信号日前 25 根复权收盘累计对数收益路径 → z-score → Pearson 相关当相似度；取<b>严格早于信号日</b>的历史池 top200，相似度平方加权（与策略无关，同票同日同一值）。<br>
+    2022–2026 逐条对账：上涨概率 AUC 0.480、EV Spearman −0.016（<b>两者均无排序能力</b>）；成功涨幅 0.118 仅弱排序；路径终点方向命中 51.5%，最高涨幅系统性低估 ≈4pp、最大跌幅低估 ≈2.4pp。<b>只作区间参考，别当胜率下单。</b></div>`
+    : '<div class="hint" style="padding:2px 0">该信号无形态预测：覆盖 2022-01-03 ~ 2026-11-04 的 AInvest ES 信号（21,292 条 / 占 ES SELECTED 78.5%）；2021 年历史池不足 500 条、2026-11-05 之后尚未计算，CE 不覆盖。</div>';
   box.innerHTML = `
     <h3>${esc(r.c)} ${esc(r.n || '')}</h3>
     <div><span class="badge ${r.y === 'ES' ? 'es' : 'ce'}">${r.y === 'ES' ? '股票 ES' : 'ETF CE'}</span>
@@ -1284,6 +1380,8 @@ function renderInfo() {
       ${kv('最大持有', r.mh == null ? '—' : r.mh + '日')}
       ${kv('出场日', esc(r.x || '—'))}
     </div>
+    <div class="sec">形态匹配预测 · 历史相似形态（AInvest 8 策略池）</div>
+    ${spHtml}
     <div style="margin-top:8px;color:#92400e;font-size:11.5px">图上蓝/红区为当前口径（${MODE()}）的持仓窗与止盈止损价；切换顶部口径后重新点行可更新。</div>`;
 }
 
@@ -1309,7 +1407,7 @@ function init() {
   STRATS.forEach(s => { const o = document.createElement('option'); o.value = s; o.textContent = s; fs.appendChild(o); });
   const yrs = [...new Set(RAW.map(r => r.d.slice(0, 4)))].sort();
   yrs.forEach(y => { const o = document.createElement('option'); o.value = y; o.textContent = y + ' 年'; fy.appendChild(o); });
-  ["fstrat", "fcls", "fstat", "fyear", "kw", "d1", "d2", "fmode", "fexit", "rmin", "rmax"].forEach(id => {
+  ["fstrat", "fcls", "fstat", "fyear", "kw", "d1", "d2", "fmode", "fexit", "rmin", "rmax", "fsp"].forEach(id => {
     $(id).addEventListener('input', () => { PAGE = 1; render(); if (!$("cfloat").classList.contains('hide')) { const r = activeRec(); if (r) openFloat(r); } });
     $(id).addEventListener('change', () => { PAGE = 1; render(); if (!$("cfloat").classList.contains('hide')) { const r = activeRec(); if (r) openFloat(r); } });
   });
@@ -1317,6 +1415,7 @@ function init() {
     $("fstrat").value = ''; $("fcls").value = ''; $("fstat").value = 'SELECTED';
     $("fyear").value = ''; $("kw").value = ''; $("d1").value = ''; $("d2").value = '';
     $("fexit").value = ''; $("rmin").value = ''; $("rmax").value = ''; $("fmode").value = '1:2';
+    $("fsp").value = '';
     PAGE = 1; render();
   };
   $("psize").onchange = () => { PAGE = 1; render(); };
@@ -1329,13 +1428,16 @@ function init() {
   });
   $("exp").onclick = () => {
     const mode = MODE();
-    const head = ['策略', '代码', '名称', '类型', '信号日', '建仓日', '信号日收盘', '建仓价', '止盈%', '止损%', '持有日', '出场', '当前口径收益%', '1:1收益%', '1:2收益%', '官方收益%', '评分', '来源', '市场', '状态'];
+    const head = ['策略', '代码', '名称', '类型', '信号日', '建仓日', '信号日收盘', '建仓价', '止盈%', '止损%', '持有日', '出场', '当前口径收益%', '1:1收益%', '1:2收益%', '官方收益%', '评分', '来源', '市场', '状态',
+                  '形态上涨概率%', '形态成功涨幅%', '形态预期涨跌%', '形态平均亏损%', '30日终点%', '最高涨幅%', '最大跌幅%', '平均相似度%', '历史池条数'];
     const lines = [head.join(',')];
     ROWS.forEach(r => {
       const c = cur(r, mode);
+      const sp = r.sp;
+      const spv = sp ? [sp[0], sp[1], sp[3], sp[2], sp[6] ?? '', sp[7] ?? '', sp[8] ?? '', sp[4], sp[5]] : ['', '', '', '', '', '', '', '', ''];
       lines.push([`"${r.st}"`, r.c, `"${r.n || ''}"`, r.y, r.d, r.e, r.cl ?? '', r.en ?? '',
         c.tp ?? '', c.sl ?? '', c.hd ?? '', c.ex || '', c.ret ?? '', r.r1 ?? '', r.r2 ?? '',
-        r.ret ?? '', r.sco ?? '', r.src || '', r.ms || '', r.stat].join(','));
+        r.ret ?? '', r.sco ?? '', r.src || '', r.ms || '', r.stat, ...spv].join(','));
     });
     const blob = new Blob(['\ufeff' + lines.join('\n')], {type: 'text/csv;charset=utf-8'});
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob);

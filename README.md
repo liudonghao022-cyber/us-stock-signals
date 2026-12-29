@@ -18,7 +18,7 @@
 | **[开发交接说明.html](开发交接说明.html)** | ★ 给开发：8 独立策略 + 1 集合策略（R8 状态路由，生产 combo 与 R8 独立包同规则）的完整可复现规则、统一字段规范、集合聚合伪代码、真实算例；配套机器可读版 `信号字段规范.json` |
 | [系统说明.md](系统说明.md) | 数据抓取与更新、看板结构、字段字典、产物清单、已知局限 |
 | [筹码分布测试报告](output/筹码分布测试报告_20261225.html) | 2026-12-25 研究：筹码密集度/峰数量对现有组合与全市场突破候选的实证，结论是「风险过滤器，不是胜率神器」（见下） |
-| **[形态匹配预测规则.md](形态匹配预测规则.md)** | 2026-12-29 研究：AInvest 接口信号的 K 线形态近邻匹配（25 根收盘路径相关、严格历史池 top200）——预测上涨概率/成功涨幅/预期涨跌幅/30 日路径分位；结论是「区间可用，点预测不可用」，含 2022–2026 全样本验证 |
+| **[形态匹配预测规则.md](形态匹配预测规则.md)** | 2026-12-29 研究：AInvest 接口信号的 K 线形态近邻匹配（25 根收盘路径相关、严格历史池 top200）——预测上涨概率/成功涨幅/预期涨跌幅/30 日路径分位；结论是「区间可用，点预测不可用」，含 2022–2026 全样本验证。**已接入看板**：`scripts/build_shape_dashboard.py` → `dashboard/data/shape_pred.js`，5y 看板 5 列 + 筛选 + 详情 + 导出、主看板 3 列 + 筛选 + 详情第④块 |
 | [dashboard/说明.md](dashboard/说明.md) | 看板怎么用：打开方式、页面、K 线操作、资金模拟三档成本 |
 | `DATA_STATE.md` | 数据指纹（`scripts/git_snapshot.py` 自动生成，**不要手改**） |
 | `Agents.md` | git 工作流与提交规范 |
@@ -102,7 +102,7 @@ python scripts/git_snapshot.py            # 刷新 DATA_STATE.md 数据指纹
 │   ├── 说明.md              看板使用说明
 │   ├── serve.py             本地服务 + /api/bars 按需 K 线
 │   ├── 打开看板.bat
-│   └── data/                看板数据（signals*.js / capsim.js / bars/）
+│   └── data/                看板数据（signals*.js / shape_pred.js / capsim.js / bars/）
 ├── data/                    行情原始 csv.gz（被 .gitignore 忽略，可重抓）
 ├── lib/                     profiles / indicators / engine / paths / market_state …
 ├── scripts/                 主流水线 30 步 + 供数脚本（一次性脚本已归档）
