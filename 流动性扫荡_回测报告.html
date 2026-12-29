@@ -42,10 +42,10 @@ ul{margin:8px 0 8px 20px} li{margin:4px 0;font-size:14px}
   但未能反转的单子以小亏/横盘出场（到期单 −1.89%）。这是典型的高胜率、薄均值结构，
   必须靠严格止损（−15%）控制尾部，单独使用收益有限，更适合作为增强信号叠加到现有高胜率组合。</p>
   <div class="kpis">
-    <div class="kpi"><div class="v">15,186</div><div class="l">有效信号（笔）</div></div>
-    <div class="kpi"><div class="v">62.0%</div><div class="l">净胜率</div></div>
-    <div class="kpi"><div class="v">+0.574%</div><div class="l">净均值/笔</div></div>
-    <div class="kpi"><div class="v">+0.604%</div><div class="l">稳健净均值(剔跳空)</div></div>
+    <div class="kpi"><div class="v">15,200</div><div class="l">有效信号（笔）</div></div>
+    <div class="kpi"><div class="v">62.1%</div><div class="l">净胜率</div></div>
+    <div class="kpi"><div class="v">+0.578%</div><div class="l">净均值/笔</div></div>
+    <div class="kpi"><div class="v">+0.607%</div><div class="l">稳健净均值(剔跳空)</div></div>
   </div>
 </div>
 
@@ -113,8 +113,8 @@ ul{margin:8px 0 8px 20px} li{margin:4px 0;font-size:14px}
 <div class="card">
   <div id="c_ex" class="chart" style="height:300px"></div>
   <p style="font-size:13px;color:#4b5563;margin-top:8px">
-  止盈单 7,380 笔（48.6%）净均值 <b style="color:#dc2626">+8.00%</b>；
-  止损单 2,561 笔（16.8%）净均值 −15.77%；
+  止盈单 7,392 笔（48.6%）净均值 <b style="color:#dc2626">+8.00%</b>；
+  止损单 2,563 笔（16.8%）净均值 −15.77%；
   到期单 5,245 笔（34.6%）净均值 −1.89%、胜率仅 38.9%。
   策略的全部超额来自「扫完立刻反转」的那批单子；持有到 30 日仍未反转的单子是负期望，
   这也是后续可优化的方向（例如到期前 N 日未创新高则提前离场）。</p>
@@ -140,7 +140,7 @@ var aWr = [65.6, 61.0, 61.2, 57.3, 68.4, 74.4, 66.4, 63.1, 71.9, 66.7, 48.9, 62.
 var eWr = [80.3, 60.6, 60.4, 0.0, 82.0, 69.6, 58.5, 61.3, 71.9, 61.5, 48.4, 60.2, 67.0, 55.5, 66.0, 60.0, 64.6, 58.3, 59.8, 68.6, 57.8, 64.0];
 var aAvg = [2.25, 1.02, 0.6, -1.46, 1.25, 3.31, 0.95, 1.07, 2.69, 1.61, -1.54, 0.96, 1.9, -0.11, 1.83, -1.73, 0.79, -0.8, 1.23, 2.29, -0.47, 1.1];
 var exName = ["\u6b62\u76c8", "\u6b62\u635f", "\u5230\u671f"];
-var exN = [7380, 2561, 5245];
+var exN = [7392, 2563, 5245];
 var exMean = [8.0, -15.77, -1.89];
 echarts.init(document.getElementById('c_wr')).setOption({
   tooltip: {trigger:'axis'}, legend: {data:['A档 全市场','E档 强市']},
